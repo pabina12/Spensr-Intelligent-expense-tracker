@@ -26,6 +26,8 @@ dependencies:
   fl_chart: ^1.1.1
   
   dio: ^5.1.0  # Add the dio package for HTTP requests
+  flutter_svg: ^2.2.3
+  shared_preferences: ^2.5.4
 
 dev_dependencies:
   flutter_test:

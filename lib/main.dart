@@ -4,6 +4,7 @@ import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/category/view/add_new_categories.dart';
 import 'package:spensr/screen/home/view/homeview.dart';  // Import your HomeView here
+import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
 import 'package:spensr/screen/text_transaction/view/add_transaction_view.dart';
 import 'package:spensr/theme/app_theme_manager.dart'; // Import the AppThemeManager class
 
@@ -28,7 +29,7 @@ class SpensrApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: themeManager.theme,  // Sets the theme of the app (either light or dark)
-      home: BottomNavigationScreen(),           // Home screen that launches after app starts
+      home: OnboardingView(onOnboardingComplete: () {  },),           // Home screen that launches after app starts
     );
   }
 }
