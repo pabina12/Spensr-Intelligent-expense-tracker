@@ -1,7 +1,8 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/authentication/view/reset_password_page.dart';
-
+@RoutePage()
 class VerificationCodePage extends StatefulWidget {
   const VerificationCodePage({super.key});
 

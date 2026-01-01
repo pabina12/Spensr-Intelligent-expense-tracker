@@ -1,3 +1,4 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/buttom%20navigation/chart_screen.dart';
 import 'package:spensr/screen/buttom%20navigation/home_screen.dart';
@@ -5,7 +6,7 @@ import 'package:spensr/screen/buttom%20navigation/profile_screen.dart';
 import 'package:spensr/screen/buttom%20navigation/report_screen.dart';
 import 'package:spensr/screen/buttom%20navigation/voice_screen.dart';
 
-
+@RoutePage()
 class BottomNavigationScreen extends StatefulWidget {
   const BottomNavigationScreen({super.key});
 

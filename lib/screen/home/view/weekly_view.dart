@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/home/components/custom_weekly_bar_chart.dart';
 import 'package:spensr/theme/app_colors.dart';

@@ -1,23 +1,23 @@
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+
 import 'daily_view.dart';
 import 'weekly_view.dart';
 import 'monthly_view.dart';
 import 'package:spensr/theme/app_colors.dart';
 
-void main() {
-  runApp(MaterialApp(
-    theme: ThemeData.dark(),
-    home: HomeView(),
-  ));
-}
-
+@RoutePage()
 class HomeView extends StatefulWidget {
+  const HomeView({super.key});
+
   @override
-  _HomeViewState createState() => _HomeViewState();
+  State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
+class _HomeViewState extends State<HomeView>
+    with TickerProviderStateMixin {
+
   late TabController _tabController;
 
   @override
@@ -35,14 +35,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    
+
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Greeting Section
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
               child: Column(
@@ -56,7 +55,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                       color: colors.primaryText,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
                     "Have a great day!",
                     style: TextStyle(
@@ -68,36 +67,20 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               ),
             ),
 
-            // Tab Bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Container(
-                padding: EdgeInsets.all(4),
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: colors.containerBG,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: TabBar(
                   controller: _tabController,
-                  tabs: [
-                    Tab(
-                      child: Text(
-                        "Daily",
-                        style: TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    Tab(
-                      child: Text(
-                        "Weekly",
-                        style: TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    Tab(
-                      child: Text(
-                        "Monthly",
-                        style: TextStyle(fontSize: 14),
-                      ),
-                    ),
+                  tabs: const [
+                    Tab(text: "Daily"),
+                    Tab(text: "Weekly"),
+                    Tab(text: "Monthly"),
                   ],
                   labelColor: Colors.white,
                   unselectedLabelColor: colors.disabledText,
@@ -111,16 +94,15 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               ),
             ),
 
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-            // Tab Content Area
             Expanded(
               child: TabBarView(
                 controller: _tabController,
                 children: [
                   DailyView(),
                   WeeklyView(),
-                  MonthlyView(),
+                  const MonthlyView(),
                 ],
               ),
             ),
