@@ -1,9 +1,10 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+// import 'package:firebase_auth/firebase_auth.dart';
 import 'package:spensr/screen/authentication/view/forget_password_page.dart';
+import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/theme/app_colors.dart';
-import 'package:spensr/screen/home/view/homeview.dart';  // Import HomeView
+// import 'package:spensr/screen/home/view/homeview.dart';  // Import HomeView
 @RoutePage()
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -163,7 +164,7 @@ class _LoginViewState extends State<LoginView> {
                           // Navigate to HomeView after successful login
                           Navigator.pushReplacement(
                             context,
-                            MaterialPageRoute(builder: (context) => HomeView()),
+                            MaterialPageRoute(builder: (context) => BottomNavigationScreen()),
                           );
                         } else {
                           // Handle login failure, e.g., show an error message

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
+// import 'package:spensr/screen/onboarding/viewmodel/onboarding_view_model.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -42,7 +44,11 @@ class _SplashViewState extends State<SplashView>
     _controller.forward();
 
     Timer(const Duration(seconds: 3), () {
-      // TODO: Navigator.pushReplacement(...)
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => const OnboardingView(),
+        ),
+      );
     });
   }
 
@@ -56,13 +62,12 @@ class _SplashViewState extends State<SplashView>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        color: const Color(0xFF07132E), // ✅ single background color
+        color: const Color(0xFF07132E),
         child: SafeArea(
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                /// Logo Animation
                 ScaleTransition(
                   scale: _scale,
                   child: Image.asset(
@@ -72,10 +77,7 @@ class _SplashViewState extends State<SplashView>
                     fit: BoxFit.contain,
                   ),
                 ),
-
                 const SizedBox(height: 32),
-
-                /// App Name
                 FadeTransition(
                   opacity: _fade,
                   child: const Text(
@@ -88,10 +90,7 @@ class _SplashViewState extends State<SplashView>
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
-                /// Subtitle
                 FadeTransition(
                   opacity: _fade,
                   child: const Text(
@@ -103,10 +102,7 @@ class _SplashViewState extends State<SplashView>
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 80),
-
-                /// Tagline
                 SlideTransition(
                   position: _slide,
                   child: FadeTransition(

@@ -1,23 +1,22 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
-import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
-import 'package:spensr/screen/onboarding/viewmodel/onboarding_view_model.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:spensr/screen/authentication/view/login_page.dart';
+import 'package:stacked/stacked.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_underlined_button.dart';
 import 'package:spensr/localization/localized_strings.dart';
-import 'package:stacked/stacked.dart';
+import 'package:spensr/screen/onboarding/viewmodel/onboarding_view_model.dart';
+// import 'package:spensr/screen/authentication/view/login_view.dart';
 
-@RoutePage()
 class GetStartedView extends StatelessWidget {
-  const GetStartedView({super.key, required Future<Null> Function() onOnboardingComplete});
+  const GetStartedView({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    return ViewModelBuilder.reactive(
+    return ViewModelBuilder<OnboardingViewModel>.reactive(
       viewModelBuilder: () => OnboardingViewModel(),
       builder: (context, model, _) {
         return Scaffold(
@@ -29,8 +28,6 @@ class GetStartedView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const SizedBox(height: 24),
-
-                  /// 🔹 Brand / Title
                   Text(
                     'Spensr',
                     style: TextStyle(
@@ -40,9 +37,7 @@ class GetStartedView extends StatelessWidget {
                       color: colors.primary,
                     ),
                   ),
-
                   const SizedBox(height: 8),
-
                   Text(
                     LocalizedStrings.getStartedTitle,
                     textAlign: TextAlign.center,
@@ -52,22 +47,16 @@ class GetStartedView extends StatelessWidget {
                       color: colors.primaryText.withOpacity(0.9),
                     ),
                   ),
-
                   const SizedBox(height: 32),
-
-                  /// 🔹 Illustration
                   Expanded(
                     child: Center(
                       child: Image.asset(
-                        'assets/images/onboarding1.png', // Fixed: Use actual asset path
+                        'assets/images/onboarding1.png',
                         fit: BoxFit.contain,
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 24),
-
-                  /// 🔹 Feature Cards
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -85,19 +74,13 @@ class GetStartedView extends StatelessWidget {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 36),
-
-                  /// 🔹 Primary CTA
                   CustomGradientButton(
                     borderRadius: 28,
                     onPressed: model.onStartTrialPressed,
                     buttonLabel: LocalizedStrings.startTrial,
                   ),
-
                   const SizedBox(height: 20),
-
-                  /// 🔹 Secondary CTA
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -110,12 +93,17 @@ class GetStartedView extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       CustomUnderlinedButton(
-                        onPressed: model.onSignInPressed,
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LoginView(),
+                            ),
+                          );
+                        },
                         buttonLabel: LocalizedStrings.signIn,
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 16),
                 ],
               ),
@@ -140,7 +128,7 @@ class FeatureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    
+
     return Expanded(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -152,7 +140,6 @@ class FeatureCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Using FlutterSvg if it's an SVG, otherwise use Image.asset
             Container(
               width: 40,
               height: 40,

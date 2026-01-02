@@ -10,7 +10,8 @@ import 'package:stacked/stacked.dart';
 
 @RoutePage()
 class OnboardingView extends StatelessWidget {
-  const OnboardingView({super.key, required Null Function() onOnboardingComplete});
+  final VoidCallback? onOnboardingComplete;
+  const OnboardingView({super.key, this.onOnboardingComplete});
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +73,7 @@ class OnboardingView extends StatelessWidget {
                     CustomGradientButton(
                       borderRadius: 30,
                       onPressed: () {
-                        model.handleNext();
+                        model.handleNext(context);
                       },
                       buttonLabel: LocalizedStrings.next,
                     ),

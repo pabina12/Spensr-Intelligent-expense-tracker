@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
+import 'package:spensr/theme/app_theme_manager.dart';
 
 @RoutePage()
 class TransactionPage extends StatelessWidget {
@@ -13,13 +14,13 @@ class TransactionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AppThemeManager()),
         ChangeNotifierProvider(create: (_) => GetTransactionViewModel()..initialize()),
         ChangeNotifierProvider(create: (_) => AddTransactionViewModel()..fetchCategories()),
       ],
-      child: Consumer2<GetTransactionViewModel, AddTransactionViewModel>(
-        builder: (context, getViewModel, addViewModel, child) {
-          final colors = AppColors.of(context);
-          
+      child: Consumer3<AppThemeManager, GetTransactionViewModel, AddTransactionViewModel>(
+        builder: (context, themeManager, getViewModel, addViewModel, child) {
+          final colors = themeManager.colors;
           return Scaffold(
             backgroundColor: colors.backgroundColor,
             appBar: AppBar(

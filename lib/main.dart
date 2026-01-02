@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:spensr/screen/splash/view/splash_view.dart';
-
+import 'package:spensr/theme/app_theme_manager.dart';
 
 void main() {
-  runApp(const SpensrApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppThemeManager(),
+      child: const SpensrApp(),
+    ),
+  );
 }
 
 class SpensrApp extends StatelessWidget {
@@ -11,9 +17,14 @@ class SpensrApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: SplashView(),
+    return Builder(
+      builder: (context) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: context.watch<AppThemeManager>().theme,
+          home: const SplashView(),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:spensr/theme/app_colors.dart';
@@ -10,18 +9,16 @@ class MonthlyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with month and total
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Month selector
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: colors.containerBG,
                   borderRadius: BorderRadius.circular(12),
@@ -29,7 +26,7 @@ class MonthlyView extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(Icons.calendar_month, size: 16, color: colors.primaryText),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text(
                       'July 2025',
                       style: TextStyle(
@@ -37,13 +34,11 @@ class MonthlyView extends StatelessWidget {
                         color: colors.primaryText,
                       ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Icon(Icons.keyboard_arrow_down, size: 16, color: colors.primaryText),
                   ],
                 ),
               ),
-
-              // Total for this month
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -66,13 +61,10 @@ class MonthlyView extends StatelessWidget {
               ),
             ],
           ),
-
-          SizedBox(height: 20),
-
-          // Graph container
+          const SizedBox(height: 20),
           Container(
             height: 220,
-            padding: EdgeInsets.all(20),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: colors.containerBG,
               borderRadius: BorderRadius.circular(16),
@@ -131,10 +123,7 @@ class MonthlyView extends StatelessWidget {
               ),
             ),
           ),
-
-          SizedBox(height: 24),
-
-          // Today section
+          const SizedBox(height: 24),
           Text(
             'Today',
             style: TextStyle(
@@ -143,10 +132,7 @@ class MonthlyView extends StatelessWidget {
               color: colors.primaryText,
             ),
           ),
-
-          SizedBox(height: 16),
-
-          // Today's transaction
+          const SizedBox(height: 16),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Container(
@@ -156,9 +142,9 @@ class MonthlyView extends StatelessWidget {
                 color: Colors.green.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.check_circle, color: Colors.green),
+              child: const Icon(Icons.check_circle, color: Colors.green),
             ),
-            title: Text(
+            title: const Text(
               'Educational Fees',
               style: TextStyle(
                 fontSize: 16,
@@ -166,14 +152,14 @@ class MonthlyView extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
-            subtitle: Text(
+            subtitle: const Text(
               'Studies',
               style: TextStyle(
                 fontSize: 14,
                 color: Colors.white70,
               ),
             ),
-            trailing: Text(
+            trailing: const Text(
               '-\$298.89',
               style: TextStyle(
                 fontSize: 16,
@@ -182,10 +168,7 @@ class MonthlyView extends StatelessWidget {
               ),
             ),
           ),
-
-          SizedBox(height: 24),
-
-          // Yesterday section
+          const SizedBox(height: 24),
           Text(
             'Yesterday',
             style: TextStyle(
@@ -194,13 +177,9 @@ class MonthlyView extends StatelessWidget {
               color: colors.primaryText,
             ),
           ),
-
-          SizedBox(height: 16),
-
-          // Yesterday's transactions
+          const SizedBox(height: 16),
           Column(
             children: [
-              // Food
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -210,9 +189,9 @@ class MonthlyView extends StatelessWidget {
                     color: Colors.deepPurple.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.restaurant_menu, color: Colors.deepPurple),
+                  child: const Icon(Icons.restaurant_menu, color: Colors.deepPurple),
                 ),
-                title: Text(
+                title: const Text(
                   'Food',
                   style: TextStyle(
                     fontSize: 16,
@@ -220,14 +199,14 @@ class MonthlyView extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
-                subtitle: Text(
+                subtitle: const Text(
                   'Pizzas, momos, chowmein',
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.white70,
                   ),
                 ),
-                trailing: Text(
+                trailing: const Text(
                   '-\$28.89',
                   style: TextStyle(
                     fontSize: 16,
@@ -236,10 +215,7 @@ class MonthlyView extends StatelessWidget {
                   ),
                 ),
               ),
-
-              SizedBox(height: 12),
-
-              // Work
+              const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -249,9 +225,9 @@ class MonthlyView extends StatelessWidget {
                     color: Colors.blue.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.work, color: Colors.blue),
+                  child: const Icon(Icons.work, color: Colors.blue),
                 ),
-                title: Text(
+                title: const Text(
                   'Work',
                   style: TextStyle(
                     fontSize: 16,
@@ -259,14 +235,14 @@ class MonthlyView extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
-                subtitle: Text(
+                subtitle: const Text(
                   'Office',
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.white70,
                   ),
                 ),
-                trailing: Text(
+                trailing: const Text(
                   '+\$1220.00',
                   style: TextStyle(
                     fontSize: 16,
