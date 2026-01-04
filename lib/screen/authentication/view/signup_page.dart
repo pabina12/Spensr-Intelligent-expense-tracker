@@ -1,10 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/theme/app_colors.dart';
+
 @RoutePage()
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
-
 
   @override
   State<SignupPage> createState() => _SignupPageState();
@@ -14,6 +15,7 @@ class _SignupPageState extends State<SignupPage> {
   bool isPasswordVisible = false;
   bool isConfirmPasswordVisible = false;
   bool agree = false;
+  bool loading = false;
 
   final nameController = TextEditingController();
   final emailController = TextEditingController();
@@ -30,18 +32,12 @@ class _SignupPageState extends State<SignupPage> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              /// TOP BLUE HEADER
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 36),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [
-                      colors.primary,
-                      colors.premiumPurple,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    colors: [colors.primary, colors.premiumPurple],
                   ),
                 ),
                 child: const Column(
@@ -65,7 +61,6 @@ class _SignupPageState extends State<SignupPage> {
 
               const SizedBox(height: 20),
 
-              /// CARD CONTAINER
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 padding:
@@ -77,7 +72,6 @@ class _SignupPageState extends State<SignupPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    /// Title
                     Center(
                       child: Text(
                         "Signup",
@@ -91,7 +85,6 @@ class _SignupPageState extends State<SignupPage> {
 
                     const SizedBox(height: 24),
 
-                    /// Full Name
                     _textLabel("Full Name *", colors),
                     _inputField(
                       controller: nameController,
@@ -100,7 +93,6 @@ class _SignupPageState extends State<SignupPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    /// Email
                     _textLabel("Email *", colors),
                     _inputField(
                       controller: emailController,
@@ -109,41 +101,34 @@ class _SignupPageState extends State<SignupPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    /// Password
                     _textLabel("Password *", colors),
                     _passwordField(
                       controller: passController,
                       visible: isPasswordVisible,
-                      onToggle: () => setState(() {
-                        isPasswordVisible = !isPasswordVisible;
-                      }),
+                      onToggle: () =>
+                          setState(() => isPasswordVisible = !isPasswordVisible),
                       colors: colors,
                     ),
                     const SizedBox(height: 16),
 
-                    /// Confirm Password
                     _textLabel("Confirm Password *", colors),
                     _passwordField(
                       controller: confirmController,
                       visible: isConfirmPasswordVisible,
-                      onToggle: () => setState(() {
-                        isConfirmPasswordVisible =
-                            !isConfirmPasswordVisible;
-                      }),
+                      onToggle: () => setState(() =>
+                          isConfirmPasswordVisible =
+                              !isConfirmPasswordVisible),
                       colors: colors,
                     ),
                     const SizedBox(height: 16),
 
-                    /// Agreement Checkbox
                     Row(
                       children: [
                         Checkbox(
                           value: agree,
                           activeColor: colors.primary,
-                          side:
-                              // ignore: deprecated_member_use
-                              BorderSide(color: colors.primaryText.withOpacity(0.4)),
-                          onChanged: (v) => setState(() => agree = v ?? false),
+                          onChanged: (v) =>
+                              setState(() => agree = v ?? false),
                         ),
                         Expanded(
                           child: Text(
@@ -159,12 +144,12 @@ class _SignupPageState extends State<SignupPage> {
 
                     const SizedBox(height: 10),
 
-                    /// SIGNUP BUTTON
                     GestureDetector(
-                      onTap: () {},
+                      onTap: loading ? null : _signup,
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 14),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
@@ -174,82 +159,30 @@ class _SignupPageState extends State<SignupPage> {
                           ),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Center(
-                          child: Text(
-                            "Signup",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                        child: Center(
+                          child: loading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  "Signup",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
-
-                    const SizedBox(height: 22),
-
-                    /// Divider
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Divider(color: Colors.grey.shade800),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 8),
-                          child: Text("OR Signup with",
-                              style: TextStyle(color: Colors.grey)),
-                        ),
-                        Expanded(
-                          child: Divider(color: Colors.grey.shade800),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    /// Google & Apple Login
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _socialIcon(colors, Icons.g_mobiledata),
-                        const SizedBox(width: 30),
-                        _socialIcon(colors, Icons.apple),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    /// Already have account
-                   Center(
-  child: GestureDetector(
-    onTap: () {
-      Navigator.pop(context);
-    },
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          "Already have an account? ",
-          style: TextStyle(color: colors.primaryGrey),
-        ),
-        Text(
-          "Login",
-          style: TextStyle(
-            color: colors.primary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    ),
-  ),
-),
-
                   ],
                 ),
               ),
-
-              const SizedBox(height: 30),
             ],
           ),
         ),
@@ -257,15 +190,51 @@ class _SignupPageState extends State<SignupPage> {
     );
   }
 
-  /// -------------------------
-  /// REUSABLE WIDGETS BELOW
-  /// -------------------------
+  // ================= SIGNUP LOGIC =================
+  Future<void> _signup() async {
+    if (!agree) {
+      _error("Please accept terms & policy");
+      return;
+    }
 
+    if (passController.text != confirmController.text) {
+      _error("Passwords do not match");
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final res = await AuthService().signup(
+        nameController.text.trim(),
+        emailController.text.trim(),
+        passController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      if (res["status"] == 200) {
+        _error("Signup successful. Verify OTP.");
+        Navigator.pop(context);
+      } else {
+        _error(res["data"]["message"] ?? "Signup failed");
+      }
+    } catch (_) {
+      _error("Server not reachable");
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void _error(String msg) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  // ================= UI HELPERS =================
   Widget _textLabel(String text, AppColors colors) {
-    return Text(
-      text,
-      style: TextStyle(color: colors.primaryText, fontSize: 14),
-    );
+    return Text(text,
+        style: TextStyle(color: colors.primaryText, fontSize: 14));
   }
 
   Widget _inputField({
@@ -283,7 +252,6 @@ class _SignupPageState extends State<SignupPage> {
         fillColor: colors.tileBG,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.containerBG2),
         ),
       ),
     );
@@ -301,7 +269,6 @@ class _SignupPageState extends State<SignupPage> {
       style: TextStyle(color: colors.primaryText),
       decoration: InputDecoration(
         hintText: "Enter your password",
-        hintStyle: TextStyle(color: colors.secondaryGrey),
         filled: true,
         fillColor: colors.tileBG,
         suffixIcon: IconButton(
@@ -313,20 +280,8 @@ class _SignupPageState extends State<SignupPage> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: colors.containerBG2),
         ),
       ),
-    );
-  }
-
-  Widget _socialIcon(AppColors colors, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: colors.tileBG,
-      ),
-      child: Icon(icon, color: colors.primaryText, size: 32),
     );
   }
 }
