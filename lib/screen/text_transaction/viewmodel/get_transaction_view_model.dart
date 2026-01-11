@@ -1,5 +1,6 @@
-
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 class TransactionModel {
   final String? id;
@@ -17,6 +18,17 @@ class TransactionModel {
     this.isIncome,
     this.createdAt,
   });
+
+  factory TransactionModel.fromJson(Map<String, dynamic> json) {
+    return TransactionModel(
+      id: json['_id'] as String?,
+      title: json['title'] as String?,
+      amount: (json['amount'] as num?)?.toDouble(),
+      category: json['category'] as String?,
+      isIncome: json['isIncome'] as bool?,
+      createdAt: json['createdAt'] as String?,
+    );
+  }
 }
 
 class GetTransactionViewModel extends ChangeNotifier {
@@ -44,7 +56,7 @@ class GetTransactionViewModel extends ChangeNotifier {
   bool get isBusy => _isBusy;
 
   static DateTime _getStartOfWeek(DateTime date) {
-    final day = date.weekday % 7;
+    final day = date.weekday % 7; // Sunday = 0
     return DateTime(date.year, date.month, date.day - day);
   }
 
@@ -52,7 +64,6 @@ class GetTransactionViewModel extends ChangeNotifier {
     final now = DateTime.now();
     final startOfToday = _getStartOfWeek(now);
     final nextWeek = _currentWeekStart.add(Duration(days: 7));
-
     if (!nextWeek.isAfter(startOfToday)) {
       _currentWeekStart = nextWeek;
       selectedDayIndex = null;
@@ -80,21 +91,29 @@ class GetTransactionViewModel extends ChangeNotifier {
 
   String _monthName(int month) {
     const months = [
-      '', 'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      '',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     return months[month];
   }
 
-  // Calculate max transaction amount for chart scaling
   double get _maxTransactionAmountThisWeek {
     if (_transactions.isEmpty) return 1.0;
-    
     double maxAmount = 0;
     for (int i = 0; i < 7; i++) {
       final date = _currentWeekStart.add(Duration(days: i));
       double dayTotal = 0;
-      
       for (var tx in _transactions) {
         final created = DateTime.tryParse(tx.createdAt ?? '');
         if (created != null &&
@@ -104,10 +123,8 @@ class GetTransactionViewModel extends ChangeNotifier {
           dayTotal += tx.amount ?? 0;
         }
       }
-      
       if (dayTotal > maxAmount) maxAmount = dayTotal;
     }
-    
     return maxAmount > 0 ? maxAmount : 1.0;
   }
 
@@ -115,7 +132,6 @@ class GetTransactionViewModel extends ChangeNotifier {
     return List.generate(7, (index) {
       final date = _currentWeekStart.add(Duration(days: index));
       double dayExpenses = 0;
-      
       for (var tx in _transactions) {
         final created = DateTime.tryParse(tx.createdAt ?? '');
         if (created != null &&
@@ -126,7 +142,6 @@ class GetTransactionViewModel extends ChangeNotifier {
           dayExpenses += tx.amount ?? 0;
         }
       }
-      
       const maxBarHeight = 100.0;
       final maxAmount = _maxTransactionAmountThisWeek;
       return maxAmount > 0 ? (dayExpenses / maxAmount) * maxBarHeight : 0;
@@ -137,7 +152,6 @@ class GetTransactionViewModel extends ChangeNotifier {
     return List.generate(7, (index) {
       final date = _currentWeekStart.add(Duration(days: index));
       double dayIncome = 0;
-      
       for (var tx in _transactions) {
         final created = DateTime.tryParse(tx.createdAt ?? '');
         if (created != null &&
@@ -148,22 +162,29 @@ class GetTransactionViewModel extends ChangeNotifier {
           dayIncome += tx.amount ?? 0;
         }
       }
-      
       const maxBarHeight = 100.0;
       final maxAmount = _maxTransactionAmountThisWeek;
       return maxAmount > 0 ? (dayIncome / maxAmount) * maxBarHeight : 0;
     });
   }
 
+  // 👇 UPDATE THIS BASE URL TO YOUR ACTUAL BACKEND
+  static const String _baseUrl = 'http://10.0.2.2:5000/api'; // For Android emulator
+  // static const String _baseUrl = 'http://localhost:5000/api'; // For iOS simulator (use proxy or ngrok)
+  // static const String _baseUrl = 'https://your-deployed-url.com/api'; // When deployed (e.g., Render, Railway)
+
   Future<void> getSyncedTransactions() async {
     _isBusy = true;
     notifyListeners();
-    
+
     try {
-      await Future.delayed(Duration(seconds: 1)); // Simulate API call
-      
-      // Generate transactions for the current week
-      _transactions = _generateSampleTransactions();
+      final response = await http.get(Uri.parse('$_baseUrl/transactions'));
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+      } else {
+        throw Exception('Failed to load transactions: ${response.statusCode}');
+      }
     } catch (e) {
       print('Error fetching transactions: $e');
       _transactions = [];
@@ -173,63 +194,9 @@ class GetTransactionViewModel extends ChangeNotifier {
     }
   }
 
-  List<TransactionModel> _generateSampleTransactions() {
-    final weekStart = _currentWeekStart;
-    
-    // Generate transactions for each day of the week
-    List<TransactionModel> sampleTransactions = [];
-    
-    for (int i = 0; i < 7; i++) {
-      final date = weekStart.add(Duration(days: i));
-      
-      // Add some income transactions
-      if (i == 2 || i == 4) { // Tuesday and Thursday
-        sampleTransactions.add(
-          TransactionModel(
-            id: 'inc_$i',
-            title: i == 2 ? 'Work Salary' : 'Freelance Work',
-            amount: i == 2 ? 1220.00 : 350.00,
-            category: 'Salary',
-            isIncome: true,
-            createdAt: date.toIso8601String(),
-          ),
-        );
-      }
-      
-      // Add some expense transactions
-      if (i == 0 || i == 1 || i == 3 || i == 5 || i == 6) {
-        List<Map<String, dynamic>> expenses = [];
-        
-        if (i == 0) expenses.add({'title': 'Educational Fees', 'amount': 298.89, 'category': 'Education'});
-        if (i == 1) expenses.add({'title': 'Food', 'amount': 28.89, 'category': 'Food'});
-        if (i == 1) expenses.add({'title': 'Restaurants', 'amount': 10.00, 'category': 'Food'});
-        if (i == 3) expenses.add({'title': 'Grocery', 'amount': 45.67, 'category': 'Food'});
-        if (i == 5) expenses.add({'title': 'Movie Tickets', 'amount': 25.00, 'category': 'Entertainment'});
-        if (i == 6) expenses.add({'title': 'Weekend Trip', 'amount': 150.00, 'category': 'Travel'});
-        
-        for (var expense in expenses) {
-          sampleTransactions.add(
-            TransactionModel(
-              id: 'exp_${i}_${expense['title']}',
-              title: expense['title'],
-              amount: expense['amount'],
-              category: expense['category'],
-              isIncome: false,
-              createdAt: date.toIso8601String(),
-            ),
-          );
-        }
-      }
-    }
-    
-    return sampleTransactions;
-  }
-
   List<TransactionModel> get filteredTransactionsForSelectedDay {
     if (selectedDayIndex == null) return _transactions;
-
     final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
-    
     return _transactions.where((tx) {
       final created = DateTime.tryParse(tx.createdAt ?? '');
       return created != null &&
@@ -240,31 +207,13 @@ class GetTransactionViewModel extends ChangeNotifier {
   }
 
   double get totalExpense {
-    final list = selectedDayIndex == null
-        ? _transactions
-        : filteredTransactionsForSelectedDay;
-    
-    double total = 0;
-    for (var tx in list) {
-      if (tx.isIncome == false) {
-        total += tx.amount ?? 0;
-      }
-    }
-    return total;
+    final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
+    return list.where((tx) => tx.isIncome == false).fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
   }
 
   double get totalIncome {
-    final list = selectedDayIndex == null
-        ? _transactions
-        : filteredTransactionsForSelectedDay;
-    
-    double total = 0;
-    for (var tx in list) {
-      if (tx.isIncome == true) {
-        total += tx.amount ?? 0;
-      }
-    }
-    return total;
+    final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
+    return list.where((tx) => tx.isIncome == true).fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
   }
 
   void initialize() {

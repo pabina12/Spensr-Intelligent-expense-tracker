@@ -50,9 +50,9 @@ class TransactionPage extends StatelessWidget {
   }
 
   void _showAddTransactionModal(
-    BuildContext context, 
-    AddTransactionViewModel addViewModel, 
-    GetTransactionViewModel getViewModel
+    BuildContext context,
+    AddTransactionViewModel addViewModel,
+    GetTransactionViewModel getViewModel,
   ) {
     showModalBottomSheet(
       context: context,
@@ -63,12 +63,11 @@ class TransactionPage extends StatelessWidget {
   }
 
   Widget _buildAddTransactionSheet(
-    BuildContext context, 
-    AddTransactionViewModel addViewModel, 
-    GetTransactionViewModel getViewModel
+    BuildContext context,
+    AddTransactionViewModel addViewModel,
+    GetTransactionViewModel getViewModel,
   ) {
     final colors = AppColors.of(context);
-    
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Container(
@@ -107,9 +106,7 @@ class TransactionPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                
                 SizedBox(height: 16),
-                
                 // Title Input
                 Container(
                   padding: EdgeInsets.all(16),
@@ -146,9 +143,7 @@ class TransactionPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                
                 SizedBox(height: 16),
-                
                 // Amount Input with Income/Expense Toggle
                 Container(
                   padding: EdgeInsets.all(16),
@@ -197,7 +192,6 @@ class TransactionPage extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                
                                 // Income Button
                                 GestureDetector(
                                   onTap: () => addViewModel.onSignChange(true),
@@ -220,9 +214,7 @@ class TransactionPage extends StatelessWidget {
                               ],
                             ),
                           ),
-                          
                           SizedBox(width: 16),
-                          
                           // Amount Input Field
                           Expanded(
                             child: TextField(
@@ -252,9 +244,7 @@ class TransactionPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                
                 SizedBox(height: 24),
-                
                 // Categories Section
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,9 +257,7 @@ class TransactionPage extends StatelessWidget {
                         color: colors.primaryText,
                       ),
                     ),
-                    
                     SizedBox(height: 16),
-                    
                     // Categories Grid
                     addViewModel.isBusy
                         ? Center(child: CircularProgressIndicator(color: colors.primary))
@@ -278,7 +266,6 @@ class TransactionPage extends StatelessWidget {
                             child: Row(
                               children: addViewModel.categories.map((category) {
                                 final isSelected = addViewModel.selectedCategory == category.title;
-                                
                                 return GestureDetector(
                                   onTap: () => addViewModel.selectCategory(category.title ?? ''),
                                   child: Container(
@@ -317,9 +304,7 @@ class TransactionPage extends StatelessWidget {
                           ),
                   ],
                 ),
-                
                 SizedBox(height: 32),
-                
                 // Save Button
                 SizedBox(
                   width: double.infinity,
@@ -328,7 +313,7 @@ class TransactionPage extends StatelessWidget {
                         ? () async {
                             await addViewModel.onSaveTransactionPressed();
                             Navigator.pop(context);
-                            await getViewModel.getSyncedTransactions();
+                            await getViewModel.getSyncedTransactions(); // Reload transactions
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text('Transaction added successfully!'),
@@ -364,7 +349,6 @@ class TransactionPage extends StatelessWidget {
                           ),
                   ),
                 ),
-                
                 SizedBox(height: 16),
               ],
             ),
@@ -382,24 +366,16 @@ class TransactionPage extends StatelessWidget {
         children: [
           // Week Navigation
           _buildWeekNavigation(viewModel, colors),
-          
           SizedBox(height: 16),
-          
           // Expense and Income Summary
           _buildSummaryCards(viewModel, colors),
-          
           SizedBox(height: 20),
-          
           // Weekly Chart
           _buildWeeklyChart(viewModel, colors),
-          
           SizedBox(height: 20),
-          
           // Day selector label
           _buildDayLabel(viewModel, colors),
-          
           SizedBox(height: 16),
-          
           // Transaction List
           Expanded(
             child: _buildTransactionList(viewModel, colors),
@@ -525,7 +501,6 @@ class TransactionPage extends StatelessWidget {
             children: viewModel.days.map((day) {
               final index = viewModel.days.indexOf(day);
               final isSelected = viewModel.selectedDayIndex == index;
-              
               return GestureDetector(
                 onTap: () => viewModel.setSelectedDay(isSelected ? null : index),
                 child: Container(
@@ -546,9 +521,7 @@ class TransactionPage extends StatelessWidget {
               );
             }).toList(),
           ),
-          
           SizedBox(height: 16),
-          
           // Chart bars
           SizedBox(
             height: 120,
@@ -559,7 +532,6 @@ class TransactionPage extends StatelessWidget {
                 final isSelected = viewModel.selectedDayIndex == index;
                 final expenseHeight = viewModel.expenseHeights[index];
                 final incomeHeight = viewModel.incomeHeights[index];
-                
                 return GestureDetector(
                   onTap: () => viewModel.setSelectedDay(isSelected ? null : index),
                   child: Column(
@@ -580,7 +552,6 @@ class TransactionPage extends StatelessWidget {
                           ),
                           margin: EdgeInsets.only(bottom: 4),
                         ),
-                      
                       // Expense bar (red)
                       if (expenseHeight > 0)
                         AnimatedContainer(
@@ -610,7 +581,6 @@ class TransactionPage extends StatelessWidget {
     final dayLabel = viewModel.selectedDayIndex != null
         ? viewModel.fullDayNames[viewModel.selectedDayIndex!]
         : "All Days";
-    
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Text(
@@ -628,7 +598,7 @@ class TransactionPage extends StatelessWidget {
     final transactions = viewModel.selectedDayIndex != null
         ? viewModel.filteredTransactionsForSelectedDay
         : viewModel.transactions;
-    
+
     if (transactions.isEmpty) {
       return Center(
         child: Column(
@@ -656,13 +626,12 @@ class TransactionPage extends StatelessWidget {
         ),
       );
     }
-    
+
     return ListView.builder(
       itemCount: transactions.length,
       itemBuilder: (context, index) {
         final transaction = transactions[index];
         final isIncome = transaction.isIncome == true;
-        
         return Container(
           margin: EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.all(16),
@@ -677,9 +646,9 @@ class TransactionPage extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isIncome 
-                    ? Colors.green.withOpacity(0.15)
-                    : Colors.red.withOpacity(0.15),
+                  color: isIncome
+                      ? Colors.green.withOpacity(0.15)
+                      : Colors.red.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -687,9 +656,7 @@ class TransactionPage extends StatelessWidget {
                   color: isIncome ? Colors.green : Colors.red,
                 ),
               ),
-              
               SizedBox(width: 16),
-              
               // Transaction details
               Expanded(
                 child: Column(
@@ -714,7 +681,6 @@ class TransactionPage extends StatelessWidget {
                   ],
                 ),
               ),
-              
               // Amount
               Text(
                 "${isIncome ? '+' : '-'}\$${transaction.amount?.toStringAsFixed(2) ?? '0.00'}",
