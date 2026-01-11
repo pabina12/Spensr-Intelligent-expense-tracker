@@ -11,15 +11,15 @@ const {
   resetPasswordSchema,
 } = require("../validators/auth.validator");
 
-const normalizeEmail = (email) =>
-  String(email || "").trim().toLowerCase();
+// Utility functions
+const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
+const makeOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 
-const makeOtp = () =>
-  String(Math.floor(100000 + Math.random() * 900000));
-
+// JWT Token signing function
 const signToken = (userId) =>
   jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
+// Error handling helper function
 const zodError = (res, e) =>
   res.status(400).json({ errors: e.errors.map((err) => err.message) });
 
@@ -86,9 +86,12 @@ exports.login = async (req, res) => {
     if (!user.isVerified)
       return res.status(403).json({ message: "Account not verified" });
 
+    // Generate and return token
+    const token = signToken(user._id.toString());
+
     return res.json({
       data: {
-        accessToken: signToken(user._id.toString()),
+        accessToken: token,
         user: {
           id: user._id,
           name: user.name,
@@ -119,7 +122,7 @@ exports.verifyOtp = async (req, res) => {
 
     const currentTime = Date.now();
     const expiresTime = otpDoc.expiresAt.getTime();
-    
+
     if (expiresTime < currentTime) {
       await Otp.deleteMany({ email, purpose: "verify" });
       return res.status(400).json({ message: "OTP expired" });
@@ -195,7 +198,7 @@ exports.resetPassword = async (req, res) => {
 
     const currentTime = Date.now();
     const expiresTime = otpDoc.expiresAt.getTime();
-    
+
     if (expiresTime < currentTime) {
       await Otp.deleteMany({ email, purpose: "reset" });
       return res.status(400).json({ message: "OTP expired" });
@@ -229,13 +232,11 @@ exports.checkOtpStatus = async (req, res) => {
     }
 
     const normalizedEmail = normalizeEmail(email);
-    
-    const otps = await Otp.find({ 
-      email: normalizedEmail 
-    }).sort({ _id: -1 });
+
+    const otps = await Otp.find({ email: normalizedEmail }).sort({ _id: -1 });
 
     const now = Date.now();
-    
+
     return res.json({
       email: normalizedEmail,
       currentTime: new Date(now).toISOString(),

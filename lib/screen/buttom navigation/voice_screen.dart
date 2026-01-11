@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
 import 'package:spensr/common/ui/custom_scaffold.dart';
+import 'package:spensr/screen/text_transaction/view/add_transaction_view.dart'; // Import TransactionPage
 import 'package:stacked/stacked.dart';
 
 @RoutePage()
@@ -20,7 +21,14 @@ class VoiceScreen extends StatelessWidget {
             floating: true,
             onFabPressed: () async {
               await model.onFabPressed();
+              // Trigger the callback or navigate to the TransactionPage when the + button is pressed
               onAdded?.call();
+
+              // Use Navigator to push to TransactionPage directly
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => TransactionPage()), // Directly push to the TransactionPage
+              );
             },
             body: Center(
               child: Column(
@@ -73,6 +81,7 @@ class VoiceScreen extends StatelessWidget {
     );
   }
 }
+
 class RecordVoiceViewModel extends BaseViewModel {
   /// Whether mic is listening
   bool _listening = false;
@@ -92,6 +101,7 @@ class RecordVoiceViewModel extends BaseViewModel {
     }
   }
 }
+
 class _SpensrMic extends StatefulWidget {
   final bool isListening;
 

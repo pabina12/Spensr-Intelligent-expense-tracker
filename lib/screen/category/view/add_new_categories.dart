@@ -3,11 +3,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
-import 'package:spensr/common/ui/custom_outlined_button.dart' hide CustomOutlinedButton;
 import 'package:spensr/common/ui/custom_text_button.dart';
-import 'package:spensr/common/ui/custom_ui_helper.dart';
 import 'package:spensr/localization/localized_strings.dart';
-import 'package:spensr/screen/category/components/add_category.dart';
 import 'package:spensr/screen/category/components/select_emoij.dart';
 
 import 'package:spensr/screen/text_transaction/components/transacation_text_field.dart';

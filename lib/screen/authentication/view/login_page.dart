@@ -250,47 +250,54 @@ class _LoginViewState extends State<LoginView> {
   Future<void> _handleAuth() async {
     setState(() => loading = true);
 
-    if (isLogin) {
-      final res = await AuthService().login(
-        emailController.text.trim(),
-        passwordController.text.trim(),
-      );
-
-      if (res["status"] == 200) {
-        final token = res["data"]["data"]["accessToken"];
-        await TokenService.save(token);
-
-        if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-              builder: (_) => BottomNavigationScreen()),
+    try {
+      if (isLogin) {
+        final res = await AuthService().login(
+          emailController.text.trim(),
+          passwordController.text.trim(),
         );
+
+        if (res["status"] == 200) {
+          final token = res["data"]["data"]["accessToken"];
+          await TokenService.save(token);
+
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => BottomNavigationScreen()),
+          );
+        } else {
+          _error(res["data"]["message"]);
+        }
       } else {
-        _error(res["data"]["message"]);
+        if (passwordController.text != confirmController.text) {
+          _error("Passwords do not match");
+          setState(() => loading = false);  // Stop loading on mismatch
+          return;
+        }
+
+        final res = await AuthService().signup(
+          nameController.text.trim(),
+          emailController.text.trim(),
+          passwordController.text.trim(),
+        );
+
+        if (res["status"] == 200) {
+          _error("Signup successful. Verify OTP.");
+          setState(() => isLogin = true);
+        } else {
+          _error(res["data"]["message"]);
+        }
       }
-    } else {
-      if (passwordController.text != confirmController.text) {
-        _error("Passwords do not match");
+    } catch (e) {
+      // Handle any exceptions (network issues, unexpected errors)
+      _error("An error occurred. Please try again.");
+    } finally {
+      // Ensure loading state is always reset
+      if (mounted) {
         setState(() => loading = false);
-        return;
-      }
-
-      final res = await AuthService().signup(
-        nameController.text.trim(),
-        emailController.text.trim(),
-        passwordController.text.trim(),
-      );
-
-      if (res["status"] == 200) {
-        _error("Signup successful. Verify OTP.");
-        setState(() => isLogin = true);
-      } else {
-        _error(res["data"]["message"]);
       }
     }
-
-    setState(() => loading = false);
   }
 
   void _error(String msg) {
