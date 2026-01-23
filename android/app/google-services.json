@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "1072320667106",
+    "project_id": "spensr-2204b",
+    "storage_bucket": "spensr-2204b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1072320667106:android:91c1303aeff6e22f7f2dbb",
+        "android_client_info": {
+          "package_name": "com.example.spensr"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1072320667106-282l1ajalipepm8rvloebk9lb9uqi37d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.spensr",
+            "certificate_hash": "0299cee529d1e437c2b861d8305c3607c8572ab7"
+          }
+        },
+        {
+          "client_id": "1072320667106-fek0mqhkdea8mltab3gddcov736f92go.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhrBfFCTKU_VJinqgYaTKhbDt1mLQNIxs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1072320667106-fek0mqhkdea8mltab3gddcov736f92go.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1072320667106-972983s4pjqrembuc6v4is7k3b5ebttg.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.spensr"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

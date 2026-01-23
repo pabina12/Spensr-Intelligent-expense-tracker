@@ -1,28 +1,26 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/common/services/auth_method.dart';
 import 'package:spensr/screen/authentication/view/forget_password_page.dart';
+import 'package:spensr/screen/authentication/view/signup_page.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/theme/app_colors.dart';
+import 'package:spensr/common/utils/my_snackbar.dart';
 
-@RoutePage()
-class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
 
   @override
-  State<LoginView> createState() => _LoginViewState();
+  State<LoginPage> createState() => _LoginViewState();
 }
 
-class _LoginViewState extends State<LoginView> {
-  bool isLogin = true;
+class _LoginViewState extends State<LoginPage> {
   bool isRememberMe = false;
   bool loading = false;
 
-  final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-  final confirmController = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +32,6 @@ class _LoginViewState extends State<LoginView> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              /// HEADER
               Container(
                 height: 170,
                 width: double.infinity,
@@ -59,6 +56,7 @@ class _LoginViewState extends State<LoginView> {
                       "Get Started!",
                       style: TextStyle(
                         fontSize: 16,
+                        // ignore: deprecated_member_use
                         color: Colors.white.withOpacity(0.9),
                       ),
                     )
@@ -66,7 +64,6 @@ class _LoginViewState extends State<LoginView> {
                 ),
               ),
 
-              /// CARD
               Container(
                 width: double.infinity,
                 transform: Matrix4.translationValues(0, -25, 0),
@@ -81,7 +78,7 @@ class _LoginViewState extends State<LoginView> {
                   children: [
                     Center(
                       child: Text(
-                        isLogin ? "Login" : "Signup",
+                        "Login",
                         style: TextStyle(
                           color: colors.primaryText,
                           fontSize: 24,
@@ -91,11 +88,6 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     const SizedBox(height: 24),
 
-                    if (!isLogin) ...[
-                      inputField("Full Name", nameController, colors),
-                      const SizedBox(height: 16),
-                    ],
-
                     inputField("Email Address", emailController, colors),
                     const SizedBox(height: 16),
 
@@ -103,58 +95,49 @@ class _LoginViewState extends State<LoginView> {
                         obscure: true),
                     const SizedBox(height: 16),
 
-                    if (!isLogin) ...[
-                      inputField(
-                          "Confirm Password", confirmController, colors,
-                          obscure: true),
-                      const SizedBox(height: 16),
-                    ],
-
-                    if (isLogin)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: isRememberMe,
-                                activeColor: colors.primary,
-                                onChanged: (v) =>
-                                    setState(() => isRememberMe = v ?? false),
-                              ),
-                              const Text(
-                                "Remember Me",
-                                style: TextStyle(
-                                    color: Colors.white70, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const ForgotPasswordPage()),
-                              );
-                            },
-                            child: Text(
-                              "Forgot Password?",
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: isRememberMe,
+                              activeColor: colors.primary,
+                              onChanged: (v) =>
+                                  setState(() => isRememberMe = v ?? false),
+                            ),
+                            const Text(
+                              "Remember Me",
                               style: TextStyle(
-                                color: colors.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
+                                  color: Colors.white70, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const ForgotPasswordPage()),
+                            );
+                          },
+                          child: Text(
+                            "Forgot Password?",
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
 
                     const SizedBox(height: 14),
 
-                    /// LOGIN / SIGNUP BUTTON
                     GestureDetector(
-                      onTap: loading ? null : _handleAuth,
+                      onTap: loading ? null : _handleLogin,
                       child: Container(
                         width: double.infinity,
                         padding:
@@ -167,9 +150,9 @@ class _LoginViewState extends State<LoginView> {
                           child: loading
                               ? const CircularProgressIndicator(
                                   color: Colors.white)
-                              : Text(
-                                  isLogin ? "Login" : "Signup",
-                                  style: const TextStyle(
+                              : const Text(
+                                  "Login",
+                                  style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
@@ -199,9 +182,17 @@ class _LoginViewState extends State<LoginView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        circleIconButton(Icons.g_mobiledata, colors),
+                        circleIconButton(
+                          Icons.g_mobiledata,
+                          colors,
+                          onPressed: _signInWithGoogle,
+                        ),
                         const SizedBox(width: 24),
-                        circleIconButton(Icons.apple, colors),
+                        circleIconButton(
+                          Icons.apple,
+                          colors,
+                          onPressed: () {}, // Apple not implemented
+                        ),
                       ],
                     ),
 
@@ -209,23 +200,26 @@ class _LoginViewState extends State<LoginView> {
 
                     Center(
                       child: GestureDetector(
-                        onTap: () =>
-                            setState(() => isLogin = !isLogin),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SignupPage(),
+                            ),
+                          );
+                        },
                         child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              isLogin
-                                  ? "Don’t have an account?"
-                                  : "Already have an account?",
-                              style: const TextStyle(
+                            const Text(
+                              "Don’t have an account?",
+                              style: TextStyle(
                                   color: Colors.white70,
                                   fontSize: 14),
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              isLogin ? "Signup" : "Login",
+                              "Signup",
                               style: TextStyle(
                                 color: colors.primary,
                                 fontWeight: FontWeight.bold,
@@ -246,54 +240,61 @@ class _LoginViewState extends State<LoginView> {
     );
   }
 
-  /// ================= AUTH LOGIC =================
-  Future<void> _handleAuth() async {
+  Future<void> _handleLogin() async {
     setState(() => loading = true);
 
     try {
-      if (isLogin) {
-        final res = await AuthService().login(
-          emailController.text.trim(),
-          passwordController.text.trim(),
+      final res = await AuthService().login(
+        emailController.text.trim(),
+        passwordController.text.trim(),
+      );
+
+      if (res["status"] == 200) {
+        final token = res["data"]["data"]["accessToken"];
+        await TokenService.save(token);
+
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => BottomNavigationScreen()),
         );
-
-        if (res["status"] == 200) {
-          final token = res["data"]["data"]["accessToken"];
-          await TokenService.save(token);
-
-          if (!mounted) return;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => BottomNavigationScreen()),
-          );
-        } else {
-          _error(res["data"]["message"]);
-        }
       } else {
-        if (passwordController.text != confirmController.text) {
-          _error("Passwords do not match");
-          setState(() => loading = false);  // Stop loading on mismatch
-          return;
-        }
-
-        final res = await AuthService().signup(
-          nameController.text.trim(),
-          emailController.text.trim(),
-          passwordController.text.trim(),
-        );
-
-        if (res["status"] == 200) {
-          _error("Signup successful. Verify OTP.");
-          setState(() => isLogin = true);
-        } else {
-          _error(res["data"]["message"]);
-        }
+        _error(res["data"]["message"]);
       }
     } catch (e) {
-      // Handle any exceptions (network issues, unexpected errors)
       _error("An error occurred. Please try again.");
     } finally {
-      // Ensure loading state is always reset
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    if (loading) return;
+
+    setState(() => loading = true);
+
+    try {
+      final userCredential = await GoogleSignInService.signInWithGoogle();
+
+      if (userCredential != null && mounted) {
+
+        SnackbarUtils.showSuccess(context, "User Logged in successfully");
+
+        await Future.delayed(const Duration(milliseconds: 1000));
+
+        Navigator.pushReplacement(
+          // ignore: use_build_context_synchronously
+          context,
+          MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        SnackbarUtils.showError(context, "Google login failed");
+      }
+    } finally {
       if (mounted) {
         setState(() => loading = false);
       }
@@ -301,19 +302,16 @@ class _LoginViewState extends State<LoginView> {
   }
 
   void _error(String msg) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// ================= UI HELPERS =================
   Widget inputField(
       String label, TextEditingController controller, AppColors colors,
       {bool obscure = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(color: Colors.white70)),
+        Text(label, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
@@ -323,8 +321,7 @@ class _LoginViewState extends State<LoginView> {
             filled: true,
             fillColor: Colors.black54,
             hintText: "Enter $label",
-            hintStyle:
-                const TextStyle(color: Colors.white38),
+            hintStyle: const TextStyle(color: Colors.white38),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -334,14 +331,22 @@ class _LoginViewState extends State<LoginView> {
     );
   }
 
-  Widget circleIconButton(IconData icon, AppColors colors) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: colors.tileBG,
+  Widget circleIconButton(
+    IconData icon,
+    AppColors colors, {
+    required VoidCallback onPressed,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(100),
+      onTap: onPressed,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.tileBG,
+        ),
+        child: Icon(icon, color: Colors.white, size: 30),
       ),
-      child: Icon(icon, color: Colors.white, size: 30),
     );
   }
 }

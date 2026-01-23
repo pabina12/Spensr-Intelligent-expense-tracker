@@ -180,7 +180,7 @@ class _SettingsCard extends StatelessWidget {
             isLogout: true,
             onTap: () {
               Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginView()),
+                MaterialPageRoute(builder: (_) => const LoginPage()),
                 (route) => false,
               );
             },

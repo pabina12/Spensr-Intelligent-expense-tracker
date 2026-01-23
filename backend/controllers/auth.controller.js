@@ -58,7 +58,7 @@ exports.signup = async (req, res) => {
       expiresAt,
     });
 
-    return res.json({
+    return res.status(201).json({ 
       message: "Signup successful. Verify OTP.",
       otp,
     });

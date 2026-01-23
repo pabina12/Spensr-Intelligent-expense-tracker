@@ -96,7 +96,7 @@ class GetStartedView extends StatelessWidget {
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const LoginView(),
+                              builder: (_) => const LoginPage(),
                             ),
                           );
                         },

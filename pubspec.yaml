@@ -28,7 +28,9 @@ dependencies:
   dio: ^5.1.0  # Add the dio package for HTTP requests
   flutter_svg: ^2.2.3
   shared_preferences: ^2.5.4
-  http: ^1.2.0
+  http: ^1.6.0
+  google_sign_in: ^7.2.0
+  cloud_firestore: ^6.1.2
 
 dev_dependencies:
   flutter_test:

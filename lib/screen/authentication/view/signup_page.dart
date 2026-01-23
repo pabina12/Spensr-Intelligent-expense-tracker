@@ -1,25 +1,24 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/common/services/auth_method.dart';
+import 'package:spensr/common/utils/my_snackbar.dart';
+import 'package:spensr/screen/authentication/view/otp_verification_page.dart';
+import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 
-@RoutePage()
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
 
   @override
-  State<SignupPage> createState() => _SignupPageState();
+  State<SignupPage> createState() => _SignupViewState();
 }
 
-class _SignupPageState extends State<SignupPage> {
-  bool isPasswordVisible = false;
-  bool isConfirmPasswordVisible = false;
-  bool agree = false;
+class _SignupViewState extends State<SignupPage> {
   bool loading = false;
 
   final nameController = TextEditingController();
   final emailController = TextEditingController();
-  final passController = TextEditingController();
+  final passwordController = TextEditingController();
   final confirmController = TextEditingController();
 
   @override
@@ -33,41 +32,44 @@ class _SignupPageState extends State<SignupPage> {
           child: Column(
             children: [
               Container(
+                height: 170,
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 36),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [colors.primary, colors.premiumPurple],
                   ),
                 ),
-                child: const Column(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    const Text(
                       "Spensr",
                       style: TextStyle(
+                        fontSize: 32,
                         color: Colors.white,
-                        fontSize: 34,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
                       "Get Started!",
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
-                    ),
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.white.withOpacity(0.9),
+                      ),
+                    )
                   ],
                 ),
               ),
 
-              const SizedBox(height: 20),
-
               Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                width: double.infinity,
+                transform: Matrix4.translationValues(0, -25, 0),
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: colors.containerBG,
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.black87,
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,112 +79,118 @@ class _SignupPageState extends State<SignupPage> {
                         "Signup",
                         style: TextStyle(
                           color: colors.primaryText,
-                          fontSize: 22,
+                          fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 24),
 
-                    _textLabel("Full Name *", colors),
-                    _inputField(
-                      controller: nameController,
-                      hint: "Enter your full name",
-                      colors: colors,
-                    ),
+                    inputField("Full Name", nameController, colors),
                     const SizedBox(height: 16),
 
-                    _textLabel("Email *", colors),
-                    _inputField(
-                      controller: emailController,
-                      hint: "you123@gmail.com",
-                      colors: colors,
-                    ),
+                    inputField("Email Address", emailController, colors),
                     const SizedBox(height: 16),
 
-                    _textLabel("Password *", colors),
-                    _passwordField(
-                      controller: passController,
-                      visible: isPasswordVisible,
-                      onToggle: () =>
-                          setState(() => isPasswordVisible = !isPasswordVisible),
-                      colors: colors,
-                    ),
+                    inputField("Password", passwordController, colors,
+                        obscure: true),
                     const SizedBox(height: 16),
 
-                    _textLabel("Confirm Password *", colors),
-                    _passwordField(
-                      controller: confirmController,
-                      visible: isConfirmPasswordVisible,
-                      onToggle: () => setState(() =>
-                          isConfirmPasswordVisible =
-                              !isConfirmPasswordVisible),
-                      colors: colors,
-                    ),
+                    inputField(
+                        "Confirm Password", confirmController, colors,
+                        obscure: true),
                     const SizedBox(height: 16),
 
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: agree,
-                          activeColor: colors.primary,
-                          onChanged: (v) =>
-                              setState(() => agree = v ?? false),
-                        ),
-                        Expanded(
-                          child: Text(
-                            "I agree to the terms & policy of Spensr",
-                            style: TextStyle(
-                              color: colors.primaryGrey,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
 
                     GestureDetector(
-                      onTap: loading ? null : _signup,
+                      onTap: loading ? null : _handleSignup,
                       child: Container(
                         width: double.infinity,
                         padding:
                             const EdgeInsets.symmetric(vertical: 14),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              colors.primary,
-                              colors.premiumPurple,
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(10),
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Center(
                           child: loading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white)
                               : const Text(
                                   "Signup",
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 16,
                                     fontWeight: FontWeight.bold,
+                                    fontSize: 16,
                                   ),
                                 ),
                         ),
                       ),
                     ),
+
+                    const SizedBox(height: 26),
+
+                    const Row(
+                      children: [
+                        Expanded(child: Divider(color: Colors.white24)),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text("Or Signup with",
+                              style:
+                                  TextStyle(color: Colors.white54)),
+                        ),
+                        Expanded(child: Divider(color: Colors.white24)),
+                      ],
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        circleIconButton(Icons.g_mobiledata, colors,onPressed:() async{ 
+                          await _signInWithGoogle();
+                        }),
+                        const SizedBox(width: 24),
+                        circleIconButton(Icons.apple, colors, onPressed: () async{ 
+                          await signInWithApple();
+                         }),
+                      ],
+                    ),
+
+                    const SizedBox(height: 26),
+
+                    Center(
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.pop(context);
+                        },
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              "Already have an account?",
+                              style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              "Login",
+                              style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
                   ],
                 ),
-              ),
+              )
             ],
           ),
         ),
@@ -190,98 +198,151 @@ class _SignupPageState extends State<SignupPage> {
     );
   }
 
-  // ================= SIGNUP LOGIC =================
-  Future<void> _signup() async {
-    if (!agree) {
-      _error("Please accept terms & policy");
-      return;
-    }
+Future<void> _handleSignup() async {
+  setState(() => loading = true);
 
-    if (passController.text != confirmController.text) {
+  try {
+    if (passwordController.text != confirmController.text) {
       _error("Passwords do not match");
       return;
     }
 
-    setState(() => loading = true);
+    final res = await AuthService().signup(
+      nameController.text.trim(),
+      emailController.text.trim(),
+      passwordController.text.trim(),
+    );
 
-    try {
-      final res = await AuthService().signup(
-        nameController.text.trim(),
-        emailController.text.trim(),
-        passController.text.trim(),
-      );
-
-      if (!mounted) return;
-
-      if (res["status"] == 200) {
-        _error("Signup successful. Verify OTP.");
-        Navigator.pop(context);
-      } else {
-        _error(res["data"]["message"] ?? "Signup failed");
+    // Backend returns 201 on success
+    if (res["status"] == 201) {
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OtpVerificationPage(
+              email: emailController.text.trim(),
+            ),
+          ),
+        );
       }
-    } catch (_) {
-      _error("Server not reachable");
-    } finally {
-      if (mounted) setState(() => loading = false);
+    } else {
+      final msg = res["message"] ?? "Signup failed";
+      _error(msg);
+    }
+  } catch (e) {
+    _error("An error occurred. Please try again.");
+  } finally {
+    if (mounted) {
+      setState(() => loading = false);
     }
   }
+}
 
   void _error(String msg) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  // ================= UI HELPERS =================
-  Widget _textLabel(String text, AppColors colors) {
-    return Text(text,
-        style: TextStyle(color: colors.primaryText, fontSize: 14));
-  }
-
-  Widget _inputField({
-    required TextEditingController controller,
-    required String hint,
-    required AppColors colors,
-  }) {
-    return TextField(
-      controller: controller,
-      style: TextStyle(color: colors.primaryText),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: colors.secondaryGrey),
-        filled: true,
-        fillColor: colors.tileBG,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    );
-  }
-
-  Widget _passwordField({
-    required TextEditingController controller,
-    required bool visible,
-    required Function onToggle,
-    required AppColors colors,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: !visible,
-      style: TextStyle(color: colors.primaryText),
-      decoration: InputDecoration(
-        hintText: "Enter your password",
-        filled: true,
-        fillColor: colors.tileBG,
-        suffixIcon: IconButton(
-          icon: Icon(
-            visible ? Icons.visibility : Icons.visibility_off,
-            color: colors.primaryGrey,
+  Widget inputField(
+      String label, TextEditingController controller, AppColors colors,
+      {bool obscure = false}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(color: Colors.white70)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          obscureText: obscure,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: Colors.black54,
+            hintText: "Enter $label",
+            hintStyle:
+                const TextStyle(color: Colors.white38),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
-          onPressed: () => onToggle(),
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
+      ],
     );
   }
+
+Widget circleIconButton(
+  IconData icon,
+  AppColors colors, {
+  required Future<void> Function() onPressed,
+}) {
+  return InkWell(
+    borderRadius: BorderRadius.circular(100),
+    onTap: () async {
+      await onPressed();
+    },
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: colors.tileBG,
+      ),
+      child: Icon(icon, color: Colors.white, size: 30),
+    ),
+  );
+}
+
+Future<void> signInWithApple() async {
+  try {
+    // Apple sign-in logic here
+  } catch (e) {
+    debugPrint("Apple sign-in failed: $e");
+  }
+}
+
+// ignore: unused_element
+Future<void> _signInWithGoogle() async {
+  try {
+    setState(() {
+    });
+
+    final userCredential =
+        await GoogleSignInService.signInWithGoogle();
+
+    if (!mounted) return;
+
+    if (userCredential != null) {
+
+      SnackbarUtils.showSuccess(context, "User signed in successfully");
+
+      await Future.delayed(const Duration(milliseconds: 1000));
+
+      Navigator.pushReplacement(
+        // ignore: use_build_context_synchronously
+        context,
+        MaterialPageRoute(
+          builder: (_) => const BottomNavigationScreen(),
+        ),
+      );
+
+      debugPrint(
+        'User signed in: ${userCredential.user?.displayName}',
+      );
+    }
+  } catch (e) {
+    if (!mounted) return;
+
+    SnackbarUtils.showError(
+      context,
+      "Google login failed",
+    );
+
+    debugPrint('Google sign-in error: $e');
+  } finally {
+    if (mounted) {
+      setState(() {
+      });
+    }
+  }
+}
 }

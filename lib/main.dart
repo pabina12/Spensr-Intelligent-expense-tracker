@@ -1,9 +1,16 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spensr/firebase_options.dart';
 import 'package:spensr/screen/splash/view/splash_view.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform, //from firebase_options.dart
+  );
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppThemeManager(),
