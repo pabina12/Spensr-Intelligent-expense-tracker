@@ -8,7 +8,7 @@ class TransactionModel {
   final double? amount;
   final String? category;
   final bool? isIncome;
-  final String? createdAt;
+  final DateTime? createdAt;
 
   TransactionModel({
     this.id,
@@ -20,13 +20,34 @@ class TransactionModel {
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
+    DateTime? parseCreatedAt;
+    if (json['createdAt'] != null) {
+      if (json['createdAt'] is String) {
+        parseCreatedAt = DateTime.tryParse(json['createdAt']);
+      } else if (json['createdAt'] is int) {
+        // Handle timestamp from MongoDB (seconds to milliseconds)
+        parseCreatedAt = DateTime.fromMillisecondsSinceEpoch(json['createdAt'] * 1000);
+      } else if (json['createdAt'] is Map<String, dynamic>) {
+        // Handle MongoDB's $date object
+        final dateMap = json['createdAt'] as Map<String, dynamic>;
+        if (dateMap['\$date'] != null) {
+          final milliseconds = dateMap['\$date'] is String 
+              ? int.tryParse(dateMap['\$date']) 
+              : (dateMap['\$date'] as num?)?.toInt();
+          if (milliseconds != null) {
+            parseCreatedAt = DateTime.fromMillisecondsSinceEpoch(milliseconds);
+          }
+        }
+      }
+    }
+    
     return TransactionModel(
-      id: json['_id'] as String?,
+      id: json['_id'] as String? ?? json['id'] as String?,
       title: json['title'] as String?,
       amount: (json['amount'] as num?)?.toDouble(),
       category: json['category'] as String?,
       isIncome: json['isIncome'] as bool?,
-      createdAt: json['createdAt'] as String?,
+      createdAt: parseCreatedAt,
     );
   }
 }
@@ -50,29 +71,33 @@ class GetTransactionViewModel extends ChangeNotifier {
   int? selectedDayIndex;
 
   DateTime get currentWeekStart => _currentWeekStart;
-  DateTime get currentWeekEnd => _currentWeekStart.add(Duration(days: 6));
+  DateTime get currentWeekEnd => _currentWeekStart.add(const Duration(days: 6));
 
   bool _isBusy = false;
   bool get isBusy => _isBusy;
 
   static DateTime _getStartOfWeek(DateTime date) {
-    final day = date.weekday % 7; // Sunday = 0
-    return DateTime(date.year, date.month, date.day - day);
+    // Ensure we're working with local time only (strip time component)
+    final dateOnly = DateTime(date.year, date.month, date.day);
+    // Adjust so Monday is first day of week
+    final day = dateOnly.weekday;
+    return dateOnly.subtract(Duration(days: day - 1));
   }
 
   void goToNextWeek() {
-    final now = DateTime.now();
-    final startOfToday = _getStartOfWeek(now);
-    final nextWeek = _currentWeekStart.add(Duration(days: 7));
-    if (!nextWeek.isAfter(startOfToday)) {
-      _currentWeekStart = nextWeek;
-      selectedDayIndex = null;
-      getSyncedTransactions();
-    }
+    _currentWeekStart = _currentWeekStart.add(const Duration(days: 7));
+    selectedDayIndex = null;
+    getSyncedTransactions();
   }
 
   void goToPreviousWeek() {
-    _currentWeekStart = _currentWeekStart.subtract(Duration(days: 7));
+    _currentWeekStart = _currentWeekStart.subtract(const Duration(days: 7));
+    selectedDayIndex = null;
+    getSyncedTransactions();
+  }
+
+  void goToCurrentWeek() {
+    _currentWeekStart = _getStartOfWeek(DateTime.now());
     selectedDayIndex = null;
     getSyncedTransactions();
   }
@@ -85,8 +110,16 @@ class GetTransactionViewModel extends ChangeNotifier {
   String get formattedWeekRange {
     final start = currentWeekStart;
     final end = currentWeekEnd;
-    final monthName = _monthName(start.month);
-    return "${start.day}-${end.day} $monthName, ${start.year}";
+    final startMonthName = _monthName(start.month);
+    final endMonthName = _monthName(end.month);
+    
+    if (start.month == end.month) {
+      return "${start.day}-${end.day} $startMonthName, ${start.year}";
+    } else if (start.year == end.year) {
+      return "${start.day} $startMonthName - ${end.day} $endMonthName, ${start.year}";
+    } else {
+      return "${start.day} $startMonthName ${start.year} - ${end.day} $endMonthName ${end.year}";
+    }
   }
 
   String _monthName(int month) {
@@ -115,11 +148,7 @@ class GetTransactionViewModel extends ChangeNotifier {
       final date = _currentWeekStart.add(Duration(days: i));
       double dayTotal = 0;
       for (var tx in _transactions) {
-        final created = DateTime.tryParse(tx.createdAt ?? '');
-        if (created != null &&
-            created.year == date.year &&
-            created.month == date.month &&
-            created.day == date.day) {
+        if (tx.createdAt != null && _isSameDay(tx.createdAt!, date)) {
           dayTotal += tx.amount ?? 0;
         }
       }
@@ -128,17 +157,20 @@ class GetTransactionViewModel extends ChangeNotifier {
     return maxAmount > 0 ? maxAmount : 1.0;
   }
 
+  bool _isSameDay(DateTime date1, DateTime date2) {
+    return date1.year == date2.year &&
+           date1.month == date2.month &&
+           date1.day == date2.day;
+  }
+
   List<double> get expenseHeights {
     return List.generate(7, (index) {
       final date = _currentWeekStart.add(Duration(days: index));
       double dayExpenses = 0;
       for (var tx in _transactions) {
-        final created = DateTime.tryParse(tx.createdAt ?? '');
-        if (created != null &&
-            created.year == date.year &&
-            created.month == date.month &&
-            created.day == date.day &&
-            tx.isIncome == false) {
+        if (tx.createdAt != null && 
+            _isSameDay(tx.createdAt!, date) &&
+            (tx.isIncome == false || tx.isIncome == null)) {
           dayExpenses += tx.amount ?? 0;
         }
       }
@@ -153,11 +185,8 @@ class GetTransactionViewModel extends ChangeNotifier {
       final date = _currentWeekStart.add(Duration(days: index));
       double dayIncome = 0;
       for (var tx in _transactions) {
-        final created = DateTime.tryParse(tx.createdAt ?? '');
-        if (created != null &&
-            created.year == date.year &&
-            created.month == date.month &&
-            created.day == date.day &&
+        if (tx.createdAt != null && 
+            _isSameDay(tx.createdAt!, date) &&
             tx.isIncome == true) {
           dayIncome += tx.amount ?? 0;
         }
@@ -178,16 +207,28 @@ class GetTransactionViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await http.get(Uri.parse('$_baseUrl/transactions'));
+      final response = await http.get(
+        Uri.parse('$_baseUrl/transactions'),
+        headers: {
+          'Content-Type': 'application/json',
+          // Add any authentication headers if needed
+          // 'Authorization': 'Bearer $token',
+        },
+      );
+      
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+        print('Successfully fetched ${_transactions.length} transactions');
       } else {
+        print('Failed to load transactions: ${response.statusCode} - ${response.body}');
         throw Exception('Failed to load transactions: ${response.statusCode}');
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
       print('Error fetching transactions: $e');
+      print('Stack trace: $stackTrace');
       _transactions = [];
+      // You might want to show an error message to the user here
     } finally {
       _isBusy = false;
       notifyListeners();
@@ -198,22 +239,24 @@ class GetTransactionViewModel extends ChangeNotifier {
     if (selectedDayIndex == null) return _transactions;
     final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
     return _transactions.where((tx) {
-      final created = DateTime.tryParse(tx.createdAt ?? '');
-      return created != null &&
-          created.year == selectedDate.year &&
-          created.month == selectedDate.month &&
-          created.day == selectedDate.day;
+      return tx.createdAt != null && _isSameDay(tx.createdAt!, selectedDate);
     }).toList();
   }
 
   double get totalExpense {
     final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
-    return list.where((tx) => tx.isIncome == false).fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+    return list.where((tx) => tx.isIncome == false || tx.isIncome == null)
+        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
   }
 
   double get totalIncome {
     final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
-    return list.where((tx) => tx.isIncome == true).fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+    return list.where((tx) => tx.isIncome == true)
+        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+  }
+
+  double get balance {
+    return totalIncome - totalExpense;
   }
 
   void initialize() {

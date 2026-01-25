@@ -2,18 +2,24 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:spensr/firebase_options.dart';
-import 'package:spensr/screen/splash/view/splash_view.dart';
+import 'package:spensr/screen/home/viewmodel/home_viewmodel.dart';
+import 'services/transaction_service.dart';import 'package:spensr/screen/splash/view/splash_view.dart';
+import 'package:spensr/services/transaction_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform, //from firebase_options.dart
+    options: DefaultFirebaseOptions.currentPlatform,
   );
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppThemeManager(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppThemeManager()),
+        ChangeNotifierProvider(create: (_) => TransactionService()),
+        ChangeNotifierProvider(create: (_) => HomeViewModel()),
+      ],
       child: const SpensrApp(),
     ),
   );

@@ -2,6 +2,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 const Otp = require("../models/otp");
+const sendOtpEmail = require("../utils/mailer");
 
 const {
   signupSchema,
@@ -23,12 +24,14 @@ const signToken = (userId) =>
 const zodError = (res, e) =>
   res.status(400).json({ errors: e.errors.map((err) => err.message) });
 
+// --- EXPORTS ---
+
 exports.signup = async (req, res) => {
+  let newUser; // Keep track of the user we create
   try {
     const parsed = signupSchema.parse(req.body);
-    const name = parsed.name;
     const email = normalizeEmail(parsed.email);
-    const password = parsed.password;
+    const { name, password } = parsed;
 
     if (await User.findOne({ email })) {
       return res.status(400).json({ message: "Email already used" });
@@ -36,7 +39,8 @@ exports.signup = async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    await User.create({
+    // 1. Create User (Unverified)
+    newUser = await User.create({
       name,
       email,
       passwordHash,
@@ -46,22 +50,29 @@ exports.signup = async (req, res) => {
 
     const otp = makeOtp();
     const otpHash = await bcrypt.hash(otp, 10);
-
-    await Otp.deleteMany({ email, purpose: "verify" });
-
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await Otp.create({
-      email,
-      otpHash,
-      purpose: "verify",
-      expiresAt,
-    });
+    await Otp.deleteMany({ email, purpose: "verify" });
+    await Otp.create({ email, otpHash, purpose: "verify", expiresAt });
+
+    // 2. Try to Send Email
+    try {
+      await sendOtpEmail(email, otp);
+    } catch (mailError) {
+      // 3. IF EMAIL FAILS: Delete the user so they can try again immediately
+      console.error("MAIL ERROR, ROLLING BACK USER:", mailError);
+      if (newUser) await User.deleteOne({ _id: newUser._id });
+      await Otp.deleteMany({ email, purpose: "verify" });
+
+      return res.status(500).json({ 
+        message: "Failed to send OTP. Please check your email address and try again." 
+      });
+    }
 
     return res.status(201).json({ 
-      message: "Signup successful. Verify OTP.",
-      otp,
+      message: "Signup successful. Please check your email for the OTP." 
     });
+    
   } catch (e) {
     if (e.errors) return zodError(res, e);
     console.error("SIGNUP ERROR:", e);
@@ -86,7 +97,6 @@ exports.login = async (req, res) => {
     if (!user.isVerified)
       return res.status(403).json({ message: "Account not verified" });
 
-    // Generate and return token
     const token = signToken(user._id.toString());
 
     return res.json({
@@ -120,10 +130,7 @@ exports.verifyOtp = async (req, res) => {
     if (!otpDoc)
       return res.status(400).json({ message: "OTP expired or not found" });
 
-    const currentTime = Date.now();
-    const expiresTime = otpDoc.expiresAt.getTime();
-
-    if (expiresTime < currentTime) {
+    if (otpDoc.expiresAt.getTime() < Date.now()) {
       await Otp.deleteMany({ email, purpose: "verify" });
       return res.status(400).json({ message: "OTP expired" });
     }
@@ -139,7 +146,7 @@ exports.verifyOtp = async (req, res) => {
 
     await Otp.deleteMany({ email, purpose: "verify" });
 
-    return res.json({ message: "Account verified" });
+    return res.json({ message: "Account verified successfully" });
   } catch (e) {
     if (e.errors) return zodError(res, e);
     console.error("VERIFY OTP ERROR:", e);
@@ -161,7 +168,7 @@ exports.forgotPassword = async (req, res) => {
 
     await Otp.deleteMany({ email, purpose: "reset" });
 
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 1 * 60 * 60 * 1000); // Reset OTP shorter duration (1hr)
 
     await Otp.create({
       email,
@@ -170,9 +177,16 @@ exports.forgotPassword = async (req, res) => {
       expiresAt,
     });
 
+    // Send Real Email for Password Reset
+    try {
+      await sendOtpEmail(email, otp);
+    } catch (mailError) {
+      console.error("MAIL ERROR:", mailError);
+      return res.status(500).json({ message: "Failed to send reset email" });
+    }
+
     return res.json({
-      message: "Reset OTP generated",
-      otp,
+      message: "Reset OTP sent to your email.",
     });
   } catch (e) {
     if (e.errors) return zodError(res, e);
@@ -194,12 +208,9 @@ exports.resetPassword = async (req, res) => {
     }).sort({ _id: -1 });
 
     if (!otpDoc)
-      return res.status(400).json({ message: "OTP expired or not found" });
+      return res.status(400).json({ message: "OTP not found" });
 
-    const currentTime = Date.now();
-    const expiresTime = otpDoc.expiresAt.getTime();
-
-    if (expiresTime < currentTime) {
+    if (otpDoc.expiresAt.getTime() < Date.now()) {
       await Otp.deleteMany({ email, purpose: "reset" });
       return res.status(400).json({ message: "OTP expired" });
     }
@@ -216,7 +227,7 @@ exports.resetPassword = async (req, res) => {
 
     await Otp.deleteMany({ email, purpose: "reset" });
 
-    return res.json({ message: "Password updated" });
+    return res.json({ message: "Password updated successfully" });
   } catch (e) {
     if (e.errors) return zodError(res, e);
     console.error("RESET ERROR:", e);
@@ -227,14 +238,10 @@ exports.resetPassword = async (req, res) => {
 exports.checkOtpStatus = async (req, res) => {
   try {
     const { email } = req.query;
-    if (!email) {
-      return res.status(400).json({ message: "Email required" });
-    }
+    if (!email) return res.status(400).json({ message: "Email required" });
 
     const normalizedEmail = normalizeEmail(email);
-
     const otps = await Otp.find({ email: normalizedEmail }).sort({ _id: -1 });
-
     const now = Date.now();
 
     return res.json({

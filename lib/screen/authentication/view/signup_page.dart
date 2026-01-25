@@ -212,7 +212,7 @@ Future<void> _handleSignup() async {
       emailController.text.trim(),
       passwordController.text.trim(),
     );
-
+    print("Signup Response: $res");
     // Backend returns 201 on success
     if (res["status"] == 201) {
       if (mounted) {

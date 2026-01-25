@@ -1,23 +1,23 @@
 const nodemailer = require("nodemailer");
+require("dotenv").config({ path: "../.env" }); // Points to the .env in the backend folder
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
-});
+const sendOtpEmail = async (email, otp) => {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+  });
 
-async function sendOtpEmail(email, otp, purpose) {
-  const subject =
-    purpose === "verify" ? "Verify your email" : "Reset your password";
-
-  await transporter.sendMail({
+  const mailOptions = {
     from: process.env.EMAIL_USER,
     to: email,
-    subject,
-    text: `Your OTP is: ${otp}. It expires in 10 minutes.`
-  });
-}
+    subject: "Your Spensr Verification Code",
+    text: `Your OTP is: ${otp}. It expires in 10 minutes.`,
+  };
 
-module.exports = { sendOtpEmail };
+  return transporter.sendMail(mailOptions);
+};
+
+module.exports = sendOtpEmail;
