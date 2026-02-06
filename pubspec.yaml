@@ -31,6 +31,12 @@ dependencies:
   http: ^1.6.0
   google_sign_in: ^7.2.0
   cloud_firestore: ^6.1.2
+  flutter_launcher_icons: ^0.14.4
+
+  esewa_flutter_sdk:
+    path: ./external_sdk/esewa_sdk/esewa_flutter_sdk 
+  firebase_messaging: ^16.1.1
+  flutter_local_notifications: ^20.0.0
 
 dev_dependencies:
   flutter_test:
@@ -45,6 +51,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
   assets:
     - assets/images/  # Add your images or other assets here
+    - assets/icons/
+
+flutter_launcher_icons:
+  android: 'launcher_icon'
+  ios: 'app_icon'
+  image_path: "assets/icons/logo.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true

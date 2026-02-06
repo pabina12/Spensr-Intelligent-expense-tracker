@@ -79,7 +79,26 @@ exports.signup = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
+// backend/controllers/auth.controller.js
 
+exports.updateFcmToken = async (req, res) => {
+  try {
+    const { email, fcmToken } = req.body;
+    if (!email || !fcmToken) {
+      return res.status(400).json({ message: "Email and Token required" });
+    }
+
+    await User.updateOne(
+      { email: normalizeEmail(email) },
+      { $set: { fcmToken: fcmToken } }
+    );
+
+    return res.json({ message: "Notification token updated successfully" });
+  } catch (e) {
+    console.error("FCM UPDATE ERROR:", e);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
 exports.login = async (req, res) => {
   try {
     const parsed = loginSchema.parse(req.body);

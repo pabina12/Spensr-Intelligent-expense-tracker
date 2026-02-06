@@ -1,5 +1,5 @@
 class LocalizedStrings {
-  static String get appName => "Spendsr";
+  static String get appName => "Spensr";
   static String get appNameSubtitle => "Smart Expense & Income Tracker";
   static String get tagLine => "Just say it, we’ll track it.";
   static String get onBoardingTitle1 =>

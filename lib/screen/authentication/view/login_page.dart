@@ -9,8 +9,9 @@ import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/utils/my_snackbar.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
-
+  
+final bool isFromPremium; 
+  const LoginPage({super.key, this.isFromPremium = false}); 
   @override
   State<LoginPage> createState() => _LoginViewState();
 }
@@ -239,8 +240,24 @@ class _LoginViewState extends State<LoginPage> {
       ),
     );
   }
+void _navigateAfterSuccess(String email) {
+    if (Navigator.canPop(context)) {
+      // If we came from PremiumPage, go back with the email result
+      Navigator.pop(context, email);
+    } else {
+      // If we opened Login normally, go to Home
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+      );
+    }
+  }
+Future<void> _handleLogin() async {
+    if (emailController.text.isEmpty || passwordController.text.isEmpty) {
+      _error("Please fill in all fields");
+      return;
+    }
 
-  Future<void> _handleLogin() async {
     setState(() => loading = true);
 
     try {
@@ -249,58 +266,69 @@ class _LoginViewState extends State<LoginPage> {
         passwordController.text.trim(),
       );
 
-      if (res["status"] == 200) {
+      // Check for success status (200 or 201 depending on your API)
+      if (res["status"] == 200 || res["status"] == 201) {
         final token = res["data"]["data"]["accessToken"];
+        final userEmail = emailController.text.trim();
+        
         await TokenService.save(token);
+        
+        // Ensure GoogleSignInService or your Auth Service updates the backend
+        await GoogleSignInService.updateTokenOnBackend(userEmail);
 
         if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => BottomNavigationScreen()),
-        );
+        
+        // --- FIX IS HERE ---
+        // Instead of hardcoding Navigator.push, use your helper logic
+        _navigateAfterSuccess(userEmail); 
+        // -------------------
+        
       } else {
-        _error(res["data"]["message"]);
+        _error(res["data"]["message"] ?? "Login failed");
       }
     } catch (e) {
+      print("Login Error: $e");
       _error("An error occurred. Please try again.");
     } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
+      if (mounted) setState(() => loading = false);
     }
   }
 
-  Future<void> _signInWithGoogle() async {
-    if (loading) return;
+Future<void> _signInWithGoogle() async {
+  if (loading) return;
+  setState(() => loading = true);
 
-    setState(() => loading = true);
+  try {
+    final userCredential = await GoogleSignInService.signInWithGoogle();
 
-    try {
-      final userCredential = await GoogleSignInService.signInWithGoogle();
+    if (userCredential != null && mounted) {
+      final userEmail = userCredential.user!.email!;
+      SnackbarUtils.showSuccess(context, "User Logged in successfully");
+      
+      // Update backend token
+      await GoogleSignInService.updateTokenOnBackend(userEmail);
+      
+      if (!mounted) return;
 
-      if (userCredential != null && mounted) {
-
-        SnackbarUtils.showSuccess(context, "User Logged in successfully");
-
-        await Future.delayed(const Duration(milliseconds: 1000));
-
-        Navigator.pushReplacement(
-          // ignore: use_build_context_synchronously
+      // If we came from Premium, we MUST pop with the email result
+      // This sends the email back to the 'await' in PremiumPage
+      if (widget.isFromPremium) {
+        Navigator.pop(context, userEmail);
+      } else {
+        // Otherwise, go to Home as normal
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+          (route) => false,
         );
       }
-    } catch (e) {
-      if (mounted) {
-        SnackbarUtils.showError(context, "Google login failed");
-      }
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
     }
+  } catch (e) {
+    if (mounted) SnackbarUtils.showError(context, "Google login failed");
+  } finally {
+    if (mounted) setState(() => loading = false);
   }
-
+}
   void _error(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }

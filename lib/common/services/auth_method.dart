@@ -2,6 +2,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:http/http.dart' as http;
+class NotificationSync {
+  static Future<void> updateTokenOnBackend(String email) async {
+    // 1. Get the FCM Token from Firebase
+    String? token = await FirebaseMessaging.instance.getToken();
+
+    if (token != null) {
+      // 2. Send it to your Node.js server
+      await http.post(
+        Uri.parse("https://your-api.com/auth/update-fcm-token"),
+        body: {
+          "email": email,
+          "fcmToken": token,
+        },
+      );
+    }
+  }
+}
+
 // Google Sign-In Service Class
 class GoogleSignInService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -16,6 +36,7 @@ class GoogleSignInService {
     }
     isInitialize = true;
   }
+  
   // Sign in with Google
   static Future<UserCredential?> signInWithGoogle() async {
     try {
@@ -82,4 +103,23 @@ class GoogleSignInService {
   static User? getCurrentUser() {
     return _auth.currentUser;
   }
+  static Future<void> updateTokenOnBackend(String email) async {
+  try {
+    String? token = await FirebaseMessaging.instance.getToken();
+    if (token != null) {
+      // Use your actual backend URL here
+      final url = Uri.parse("https://your-api.com/auth/update-fcm-token");
+      await http.post(
+        url,
+        body: {
+          "email": email,
+          "fcmToken": token,
+        },
+      );
+      debugPrint("FCM Token synced for $email");
+    }
+  } catch (e) {
+    debugPrint("Token sync failed: $e");
+  }
+}
 }

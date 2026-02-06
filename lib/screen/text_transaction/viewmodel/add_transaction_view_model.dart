@@ -17,7 +17,7 @@ class Category {
 
 class AddTransactionViewModel extends BaseViewModel {
   // 👇 Same base URL as above
-  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+  static const String _baseUrl = 'http://10.0.2.2:5000/api'; // For Android emulator
 
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode amountFocusNode = FocusNode();
@@ -71,6 +71,7 @@ class AddTransactionViewModel extends BaseViewModel {
 
   Future<void> onSaveTransactionPressed() async {
     return runBusyFuture(_onSaveTransactionPressed());
+    
   }
 
   Future<void> _onSaveTransactionPressed() async {
@@ -90,20 +91,26 @@ class AddTransactionViewModel extends BaseViewModel {
       // createdAt will be set by backend (optional to send)
     });
 
-    final response = await http.post(
+final response = await http.post(
+      // 2. Combine to get /api/transactions
       Uri.parse('$_baseUrl/transactions'),
       headers: {'Content-Type': 'application/json'},
-      body: body,
+      body: jsonEncode({
+        'title': transactionTitle.text.trim(),
+        'amount': double.tryParse(transactionAmount.text.trim()),
+        'category': selectedCategory,
+        'isIncome': isIncome,
+      }),
     );
 
     if (response.statusCode == 201 || response.statusCode == 200) {
-      // Success: clear form
       transactionTitle.clear();
       transactionAmount.clear();
       _selectedCategory = "";
       notifyListeners();
     } else {
-      throw Exception('Failed to add transaction: ${response.statusCode}');
+      print('Failed to add: ${response.statusCode}');
+      throw Exception('Check if backend has POST /api/transactions');
     }
   }
 
