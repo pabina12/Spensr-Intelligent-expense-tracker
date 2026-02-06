@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
+import 'package:spensr/screen/trial/view/trial.dart';
 import 'package:stacked/stacked.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_underlined_button.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/onboarding/viewmodel/onboarding_view_model.dart';
-// import 'package:spensr/screen/authentication/view/login_view.dart';
 
 class GetStartedView extends StatelessWidget {
   const GetStartedView({super.key});
@@ -28,6 +28,7 @@ class GetStartedView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const SizedBox(height: 24),
+                  // Logo
                   Text(
                     'Spensr',
                     style: TextStyle(
@@ -38,6 +39,7 @@ class GetStartedView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  // Title
                   Text(
                     LocalizedStrings.getStartedTitle,
                     textAlign: TextAlign.center,
@@ -48,6 +50,7 @@ class GetStartedView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 32),
+                  // Main Image
                   Expanded(
                     child: Center(
                       child: Image.asset(
@@ -57,6 +60,7 @@ class GetStartedView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  // Feature Cards
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -75,12 +79,21 @@ class GetStartedView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 36),
+                  // Start Trial Button - Updated to navigate to TrialPage
                   CustomGradientButton(
                     borderRadius: 28,
-                    onPressed: model.onStartTrialPressed,
+                    onPressed: () {
+                      // Navigate to TrialPage
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const TrialPage(),
+                        ),
+                      );
+                    },
                     buttonLabel: LocalizedStrings.startTrial,
                   ),
                   const SizedBox(height: 20),
+                  // Already have an account section
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -140,25 +153,31 @@ class FeatureCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: colors.primary.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: icon.endsWith('.svg')
-                  ? SvgPicture.asset(
-                      icon,
-                      colorFilter: ColorFilter.mode(
-                        colors.primary,
-                        BlendMode.srcIn,
-                      ),
-                    )
-                  : Image.asset(icon),
-            ),
+            // Icon Container
+           // Inside FeatureCard's build method
+Container(
+  width: 40,
+  height: 40,
+  padding: const EdgeInsets.all(8),
+  decoration: BoxDecoration(
+    color: colors.primary.withOpacity(0.1),
+    shape: BoxShape.circle,
+  ),
+  child: icon.endsWith('.svg')
+      ? SvgPicture.asset(
+          icon,
+          height: 24, // Add explicit height
+          width: 24,  // Add explicit width
+          fit: BoxFit.contain, // Ensure it stays within bounds
+          colorFilter: ColorFilter.mode(
+            colors.primary,
+            BlendMode.srcIn,
+          ),
+        )
+      : Image.asset(icon),
+),
             const SizedBox(height: 8),
+            // Title
             Text(
               title,
               textAlign: TextAlign.center,

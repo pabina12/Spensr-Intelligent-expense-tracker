@@ -10,33 +10,40 @@ plugins {
 
 android {
     namespace = "com.example.spensr"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        // ✅ ENABLE CORE LIBRARY DESUGARING
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
+        jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Unique Application ID
         applicationId = "com.example.spensr"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+
+        // Minimum Android version supported
         minSdk = 24
-        targetSdk = flutter.targetSdkVersion
+
+        // Target latest Android SDK for plugin compatibility
+        targetSdk = 36
+
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        
+        // ✅ ENABLE MULTIDEX
+        multiDexEnabled = true
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Using debug signing for now
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -44,4 +51,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// ✅ ADD DESUGARING DEPENDENCY
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

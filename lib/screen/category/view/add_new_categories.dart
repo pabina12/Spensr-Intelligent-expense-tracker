@@ -7,7 +7,7 @@ import 'package:spensr/common/ui/custom_text_button.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/category/components/select_emoij.dart';
 
-import 'package:spensr/screen/text_transaction/components/transacation_text_field.dart';
+import 'package:spensr/screen/text_transaction/components/transaction_text_field.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:stacked/stacked.dart';
 

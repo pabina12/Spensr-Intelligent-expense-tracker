@@ -207,34 +207,26 @@ class GetTransactionViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // 👇 THIS NOW HITS: http://10.0.2.2:5000/api/transactions
       final response = await http.get(
         Uri.parse('$_baseUrl/transactions'),
-        headers: {
-          'Content-Type': 'application/json',
-          // Add any authentication headers if needed
-          // 'Authorization': 'Bearer $token',
-        },
+        headers: {'Content-Type': 'application/json'},
       );
       
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
-        print('Successfully fetched ${_transactions.length} transactions');
+        print('Success! Loaded ${_transactions.length} items');
       } else {
-        print('Failed to load transactions: ${response.statusCode} - ${response.body}');
-        throw Exception('Failed to load transactions: ${response.statusCode}');
+        print('Backend Error ${response.statusCode}: ${response.body}');
       }
-    } catch (e, stackTrace) {
-      print('Error fetching transactions: $e');
-      print('Stack trace: $stackTrace');
-      _transactions = [];
-      // You might want to show an error message to the user here
+    } catch (e) {
+      print('Network Error: $e');
     } finally {
       _isBusy = false;
       notifyListeners();
     }
   }
-
   List<TransactionModel> get filteredTransactionsForSelectedDay {
     if (selectedDayIndex == null) return _transactions;
     final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
