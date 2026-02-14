@@ -5,7 +5,6 @@ import 'package:spensr/screen/home/view/daily_view.dart';
 import 'package:spensr/screen/home/view/weekly_view.dart';
 import 'package:spensr/screen/home/view/monthly_view.dart';
 import 'package:spensr/theme/app_colors.dart';
-import 'package:spensr/screen/home/viewmodel/home_viewmodel.dart';
 import 'package:spensr/services/transaction_service.dart';
 
 @RoutePage()

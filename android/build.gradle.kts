@@ -1,17 +1,11 @@
-buildscript {
-    extra["kotlin_version"] = "2.1.0"
-    
-    repositories {
-        google()
-        mavenCentral()
-    }
 
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.1.4")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0")
-    }
+
+plugins {
+    id("com.android.application") apply false
+    id("com.android.library") apply false
+    // Change "2.1.0" to "2.2.20" to match your environment
+    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
 }
-
 allprojects {
     repositories {
         google()
@@ -19,6 +13,7 @@ allprojects {
     }
 }
 
+// Keep your custom build directory logic
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

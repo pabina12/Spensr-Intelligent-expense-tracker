@@ -83,7 +83,7 @@ class AddTransactionViewModel extends BaseViewModel {
       return;
     }
 
-    final body = jsonEncode({
+    jsonEncode({
       'title': title,
       'amount': amount,
       'category': selectedCategory,

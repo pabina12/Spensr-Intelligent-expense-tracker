@@ -2,9 +2,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/buttom%20navigation/chart_screen.dart';
 import 'package:spensr/screen/buttom%20navigation/home_screen.dart';
-import 'package:spensr/screen/buttom%20navigation/profile_screen.dart';
+import 'package:spensr/screen/profile/view/profile_view.dart';
 import 'package:spensr/screen/buttom%20navigation/report_screen.dart';
-import 'package:spensr/screen/buttom%20navigation/voice_screen.dart';
+import 'package:spensr/screen/voice_transaction/view/record_voice.dart';
 
 @RoutePage()
 class BottomNavigationScreen extends StatefulWidget {
@@ -20,10 +20,10 @@ class _BottomNavigationScreenState extends State<BottomNavigationScreen> {
 
   final List<Widget> _screens = const [
     HomeScreen(),
-    ChartScreen(),
+    ChartView(),
     VoiceScreen(),
-    ReportScreen(),
-    ProfileScreen(),
+    TransactionReportView(),
+    AccountView(),
   ];
 
   @override

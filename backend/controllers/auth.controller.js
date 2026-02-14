@@ -99,6 +99,29 @@ exports.updateFcmToken = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
+// Add this function to your auth.controller.js
+exports.getProfile = async (req, res) => {
+    try {
+        // req.user is usually populated by your 'protect' middleware
+        const user = req.user; 
+
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        res.status(200).json({
+            status: "success",
+            data: {
+                name: user.name,
+                email: user.email,
+                profileImage: user.profileImage || 'https://i.pravatar.cc/150',
+                isPremium: user.isPremium || false
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ message: "Server error", error: error.message });
+    }
+};
 exports.login = async (req, res) => {
   try {
     const parsed = loginSchema.parse(req.body);

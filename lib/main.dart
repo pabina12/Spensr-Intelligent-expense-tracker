@@ -1,6 +1,8 @@
 import 'dart:io'; // Required for HttpOverrides
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
+import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/services/notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +42,9 @@ await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
       providers: [
         ChangeNotifierProvider(create: (_) => AppThemeManager()),
         ChangeNotifierProvider(create: (_) => TransactionService()),
+        ChangeNotifierProvider(create: (_) => ProfileViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel()),
+        ChangeNotifierProvider(create: (_) => GetTransactionViewModel()),
       ],
       child: const SpensrApp(),
     ),

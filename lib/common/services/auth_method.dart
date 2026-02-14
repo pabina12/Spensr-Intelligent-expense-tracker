@@ -12,7 +12,7 @@ class NotificationSync {
     if (token != null) {
       // 2. Send it to your Node.js server
       await http.post(
-        Uri.parse("https://your-api.com/auth/update-fcm-token"),
+        Uri.parse("http://10.0.2.2:5000/auth/update-fcm-token"),
         body: {
           "email": email,
           "fcmToken": token,
@@ -108,7 +108,7 @@ class GoogleSignInService {
     String? token = await FirebaseMessaging.instance.getToken();
     if (token != null) {
       // Use your actual backend URL here
-      final url = Uri.parse("https://your-api.com/auth/update-fcm-token");
+      final url = Uri.parse("http://10.0.2.2:5000/auth/update-fcm-token");
       await http.post(
         url,
         body: {

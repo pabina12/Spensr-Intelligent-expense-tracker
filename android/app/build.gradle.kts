@@ -10,18 +10,19 @@ plugins {
 
 android {
     namespace = "com.example.spensr"
-    compileSdk = 36
-    ndkVersion = "27.0.12077973"
+    compileSdk = 35
+    buildToolsVersion = "35.0.0"
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         // ✅ ENABLE CORE LIBRARY DESUGARING
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -32,7 +33,7 @@ android {
         minSdk = 24
 
         // Target latest Android SDK for plugin compatibility
-        targetSdk = 36
+        targetSdk = 35
 
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -53,7 +54,6 @@ flutter {
     source = "../.."
 }
 
-// ✅ ADD DESUGARING DEPENDENCY
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

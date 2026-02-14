@@ -16,10 +16,22 @@ class _ChartViewState extends State<ChartView> {
   @override
   void initState() {
     super.initState();
-    // Fetch fresh data when page opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<GetTransactionViewModel>(context, listen: false).getSyncedTransactions();
     });
+  }
+
+  // Helper to assign colors to categories dynamically
+  Color _getCategoryColor(String category) {
+    switch (category.toLowerCase()) {
+      case 'food': return Colors.orangeAccent;
+      case 'travel': return Colors.blueAccent;
+      case 'work': return Colors.purpleAccent;
+      case 'education': return Colors.tealAccent;
+      case 'shopping': return Colors.pinkAccent;
+      case 'health': return Colors.redAccent;
+      default: return Colors.blueGrey;
+    }
   }
 
   @override
@@ -29,9 +41,10 @@ class _ChartViewState extends State<ChartView> {
       body: SafeArea(
         child: Consumer<GetTransactionViewModel>(
           builder: (context, viewModel, child) {
-            // 1. Calculate Totals with null safety
+            // 1. Calculations
             double totalIncome = 0;
             double totalExpense = 0;
+            Map<String, double> categoryMap = {};
 
             for (var t in viewModel.transactions) {
               final amount = t.amount ?? 0.0;
@@ -39,6 +52,9 @@ class _ChartViewState extends State<ChartView> {
                 totalIncome += amount;
               } else {
                 totalExpense += amount;
+                // Group by category for the chart
+                String cat = t.category ?? "Other";
+                categoryMap[cat] = (categoryMap[cat] ?? 0) + amount;
               }
             }
 
@@ -65,17 +81,6 @@ class _ChartViewState extends State<ChartView> {
                     ],
                   ),
 
-                  const SizedBox(height: 12),
-
-                  /// Legend
-                  Row(
-                    children: const [
-                      _LegendDot(color: Colors.redAccent, text: 'Expense'),
-                      SizedBox(width: 16),
-                      _LegendDot(color: Colors.greenAccent, text: 'Income'),
-                    ],
-                  ),
-
                   const SizedBox(height: 24),
 
                   /// Dynamic Chart Section
@@ -86,7 +91,7 @@ class _ChartViewState extends State<ChartView> {
                         : viewModel.transactions.isEmpty
                             ? const Center(child: Text("No data available", style: TextStyle(color: Colors.white60)))
                             : showPie 
-                                ? _PieChart(income: totalIncome, expense: totalExpense) 
+                                ? _PieChart(categoryMap: categoryMap, colorResolver: _getCategoryColor) 
                                 : const _BarChart(),
                   ),
 
@@ -111,47 +116,28 @@ class _ChartViewState extends State<ChartView> {
 
                   const SizedBox(height: 24),
 
-                  /// Recent Activities Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
-                      Text(
-                        'RECENT ACTIVITY',
-                        style: TextStyle(color: Colors.white60, fontSize: 12),
-                      ),
-                      Text(
-                        'SHOW ALL',
-                        style: TextStyle(color: Colors.blueAccent, fontSize: 12),
-                      ),
-                    ],
+                  /// Categories Header
+                  const Text(
+                    'TOP CATEGORIES',
+                    style: TextStyle(color: Colors.white60, fontSize: 12, letterSpacing: 1.2),
                   ),
 
                   const SizedBox(height: 12),
 
-                  /// Dynamic List of Transactions
+                  /// Dynamic List of Categories
                   Expanded(
-                    child: viewModel.transactions.isEmpty 
-                    ? const Center(child: Text("Start adding transactions!", style: TextStyle(color: Colors.white30)))
-                    : ListView.builder(
-                        itemCount: viewModel.transactions.length > 5 ? 5 : viewModel.transactions.length,
-                        itemBuilder: (context, index) {
-                          final t = viewModel.transactions[index];
+                    child: categoryMap.isEmpty 
+                    ? const Center(child: Text("No expenses recorded", style: TextStyle(color: Colors.white30)))
+                    : ListView(
+                        children: categoryMap.entries.map((entry) {
                           return _CategoryItem(
-                            t.title ?? "Transaction",
-                            'Rs. ${(t.amount ?? 0.0).toStringAsFixed(2)}',
-                            (t.isIncome ?? false) ? Icons.arrow_upward : Icons.arrow_downward,
-                            (t.isIncome ?? false) ? Colors.greenAccent : Colors.redAccent,
+                            entry.key,
+                            'Rs. ${entry.value.toStringAsFixed(2)}',
+                            Icons.pie_chart_outline,
+                            _getCategoryColor(entry.key),
                           );
-                        },
+                        }).toList(),
                       ),
-                  ),
-
-                  const SizedBox(height: 8),
-                  const Center(
-                    child: Text(
-                      'SCROLL FOR MORE',
-                      style: TextStyle(color: Colors.white24, fontSize: 10),
-                    ),
                   ),
                 ],
               ),
@@ -164,36 +150,36 @@ class _ChartViewState extends State<ChartView> {
 }
 
 class _PieChart extends StatelessWidget {
-  final double income;
-  final double expense;
-  const _PieChart({required this.income, required this.expense});
+  final Map<String, double> categoryMap;
+  final Color Function(String) colorResolver;
+  
+  const _PieChart({required this.categoryMap, required this.colorResolver});
 
   @override
   Widget build(BuildContext context) {
-    double total = income + expense;
-    double incomePercent = total == 0 ? 0 : (income / total) * 100;
-    double expensePercent = total == 0 ? 0 : (expense / total) * 100;
+    // If no data, show a placeholder circle
+    if (categoryMap.isEmpty) {
+      return PieChart(PieChartData(sections: [PieChartSectionData(color: Colors.white10, value: 1, title: "No Data")]));
+    }
 
     return PieChart(
       PieChartData(
-        centerSpaceRadius: 40,
-        sectionsSpace: 3,
-        sections: [
-          PieChartSectionData(
-            value: expense == 0 && income == 0 ? 1 : expense,
-            color: Colors.redAccent,
-            title: '${expensePercent.toStringAsFixed(0)}%',
-            radius: 80,
-            titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          PieChartSectionData(
-            value: income,
-            color: Colors.greenAccent,
-            title: '${incomePercent.toStringAsFixed(0)}%',
-            radius: 80,
-            titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-        ],
+        centerSpaceRadius: 45,
+        sectionsSpace: 4,
+        sections: categoryMap.entries.map((entry) {
+          return PieChartSectionData(
+            value: entry.value,
+            color: colorResolver(entry.key),
+            title: entry.key, // You could also calculate percentage here
+            radius: 70,
+            titleStyle: const TextStyle(
+              color: Colors.white, 
+              fontWeight: FontWeight.bold, 
+              fontSize: 12,
+              shadows: [Shadow(color: Colors.black45, blurRadius: 2)]
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -204,6 +190,8 @@ class _BarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Note: To make BarChart dynamic by category, you would group by Date or Category here.
+    // This maintains your existing 7-day style.
     return BarChart(
       BarChartData(
         barGroups: List.generate(7, (index) {
@@ -216,29 +204,33 @@ class _BarChart extends StatelessWidget {
                 width: 8,
               ),
               BarChartRodData(
-                toY: (index + 1) * -200,
+                toY: (index + 1) * 200,
                 color: Colors.redAccent,
                 width: 8,
               ),
             ],
           );
         }),
-        gridData: FlGridData(show: false),
+        gridData: const FlGridData(show: false),
+        borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
-          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 30),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: true, reservedSize: 35),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               getTitlesWidget: (value, meta) {
                 const days = ['1 Jul', '5 Jul', '10 Jul', '15 Jul', '20 Jul', '25 Jul', '30 Jul'];
-                if (value.toInt() >= days.length) return const Text('');
-                return Text(
-                  days[value.toInt()],
-                  style: const TextStyle(color: Colors.white60, fontSize: 10),
+                if (value.toInt() >= days.length) return const SizedBox();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Text(
+                    days[value.toInt()],
+                    style: const TextStyle(color: Colors.white60, fontSize: 10),
+                  ),
                 );
               },
             ),
@@ -260,35 +252,20 @@ class _MonthlyDropdown extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: Colors.white.withOpacity(0.9),
+          borderRadius: BorderRadius.circular(12),
         ),
-        child: const Text(
-          'Toggle View ⌄',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        child: Row(
+          children: const [
+            Text(
+              'Monthly',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black),
+            ),
+            SizedBox(width: 4),
+            Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.black),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  final Color color;
-  final String text;
-  const _LegendDot({required this.color, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-      ],
     );
   }
 }
@@ -308,7 +285,7 @@ class _TotalText extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           amount,
-          style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 16),
+          style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18),
         ),
       ],
     );
@@ -325,20 +302,33 @@ class _CategoryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        // Updated to use withValues as per Flutter 3.22+ standards
-        backgroundColor: color.withValues(alpha: 0.1),
-        child: Icon(icon, color: color, size: 18),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(16),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(color: Colors.white, fontSize: 14),
-      ),
-      trailing: Text(
-        amount,
-        style: TextStyle(color: color, fontWeight: FontWeight.bold),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.15),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+            ),
+          ),
+          Text(
+            amount,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 12),
+        ],
       ),
     );
   }

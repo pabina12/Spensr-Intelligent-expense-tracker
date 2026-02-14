@@ -21,7 +21,9 @@ dependencies:
   stacked_services: ^1.6.0  # For navigation and services
   provider: ^6.1.2  # Optional: For simple state management or dependency injection
   auto_route: ^11.0.0  # Routing
-
+  speech_to_text: ^7.0.0
+  permission_handler: ^11.3.1
+  
   # For charts
   fl_chart: ^1.1.1
   intl: ^0.19.0
