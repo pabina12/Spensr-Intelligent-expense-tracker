@@ -15,7 +15,7 @@ class MonthlyView extends StatelessWidget {
     // Using listen: false for initial calls to avoid unnecessary rebuilds 
     // if the data is fetched once. 
     final homeViewModel = Provider.of<HomeViewModel>(context);
-    final transactionService = Provider.of<TransactionService>(context);
+    Provider.of<TransactionService>(context);
     
     final monthlyExpense = homeViewModel.getMonthlyExpense(context);
     final monthlyIncome = homeViewModel.getMonthlyIncome(context);

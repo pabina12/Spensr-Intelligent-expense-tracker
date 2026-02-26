@@ -16,7 +16,7 @@ class CustomScaffold extends StatelessWidget {
     required this.body,
     this.floating = false,
     this.onFabPressed,
-    this.leading,
+    this.leading, required Color backgroundColor,
   });
 
   @override

@@ -15,7 +15,7 @@ class AuthService {
           headers: {"Content-Type": "application/json"},
           body: jsonEncode({
             "name": name.trim(),
-            "email": email.trim().toLowerCase(), // ✅ FIX
+            "email": email.trim().toLowerCase(),
             "password": password.trim(),
           }),
         )
@@ -33,7 +33,7 @@ class AuthService {
           Uri.parse("$baseUrl/api/auth/login"),
           headers: {"Content-Type": "application/json"},
           body: jsonEncode({
-            "email": email.trim().toLowerCase(), // ✅ FIX
+            "email": email.trim().toLowerCase(),
             "password": password.trim(),
           }),
         )
@@ -51,9 +51,22 @@ class AuthService {
           Uri.parse("$baseUrl/api/auth/verify-otp"),
           headers: {"Content-Type": "application/json"},
           body: jsonEncode({
-            "email": email.trim().toLowerCase(), // ✅ FIX
+            "email": email.trim().toLowerCase(),
             "otp": otp.trim(),
           }),
+        )
+        .timeout(const Duration(seconds: 10));
+
+    return _parse(res);
+  }
+
+  // ✅ NEW — exchanges Firebase ID token for your server's JWT
+  Future<Map<String, dynamic>> googleSignIn(String firebaseIdToken) async {
+    final res = await http
+        .post(
+          Uri.parse("$baseUrl/api/auth/google"),
+          headers: {"Content-Type": "application/json"},
+          body: jsonEncode({"idToken": firebaseIdToken}),
         )
         .timeout(const Duration(seconds: 10));
 
@@ -65,5 +78,9 @@ class AuthService {
       "status": res.statusCode,
       "data": jsonDecode(res.body),
     };
+  }
+
+  static Future<Future<String?>> getToken() async {
+    return Future.value(null);
   }
 }

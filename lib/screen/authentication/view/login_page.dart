@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:spensr/common/services/auth_method.dart';
@@ -222,51 +223,95 @@ class _LoginViewState extends State<LoginPage> {
   }
 
   // --- Login Handler ---
-  Future<void> _handleLogin() async {
-    // 4. Trigger Zod-style Validation
-    if (!_formKey.currentState!.validate()) return;
+Future<void> _handleLogin() async {
+  if (!_formKey.currentState!.validate()) return;
 
-    setState(() => loading = true);
+  setState(() => loading = true);
 
+  try {
+    final res = await AuthService().login(
+      emailController.text.trim(),
+      passwordController.text.trim(),
+    );
+
+    final int statusCode = res["status"];
+    final dynamic responseData = res["data"];
+
+    switch (statusCode) {
+      // Inside _handleLogin switch (statusCode)
+case 200:
+case 201:
+  if (responseData != null && responseData["data"] != null) {
+    final token = responseData["data"]["accessToken"];
+    final userEmail = emailController.text.trim();
+    final password = passwordController.text.trim(); // Get password for Firebase
+
+    // 1. Save local session data
+    await TokenService.save(token);
+    await TokenService.saveUserEmail(userEmail);
+
+    // 2. CRITICAL: Sign into Firebase so StreamBuilder detects the user
     try {
-      final res = await AuthService().login(
-        emailController.text.trim(),
-        passwordController.text.trim(),
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: userEmail,
+        password: password,
       );
-
-      if (res["status"] == 200 || res["status"] == 201) {
-        final data = res["data"];
-        if (data != null && data["data"] != null && data["data"]["accessToken"] != null) {
-          final token = data["data"]["accessToken"];
-          final userEmail = emailController.text.trim();
-          
-          await TokenService.save(token);
-          if (mounted) {
-            // This wakes up the ProfileViewModel and fetches the name from MongoDB
-            await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-          }
-          try {
-             await GoogleSignInService.updateTokenOnBackend(userEmail);
-          } catch (e) {
-             debugPrint("Minor: Failed to sync token: $e");
-          }
-
-          if (!mounted) return;
-          _navigateAfterSuccess(userEmail); 
-        } else {
-          _error("Unexpected server response.");
-        }
-      } else {
-        final errorMessage = res["data"]?["message"] ?? "Invalid email or password";
-        _error(errorMessage);
-      }
-    } catch (e) {
-      _error(e.toString().contains("SocketException") ? "No connection." : "Login failed.");
-    } finally {
-      if (mounted) setState(() => loading = false);
+    } catch (firebaseError) {
+      debugPrint("Firebase Auth Sync Error: $firebaseError");
+      // Note: If your backend and Firebase aren't synced, 
+      // you may need to handle user creation here.
     }
-  }
 
+    if (mounted) {
+      // 3. Fetch profile (Populates the "Hey, User" name)
+      await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+      
+      // 4. Navigate
+      _navigateAfterSuccess(userEmail);
+
+      // 5. Sync FCM (Non-blocking)
+      GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
+        debugPrint("Non-critical FCM Sync error: $e");
+      });
+    }
+  } else {
+          _error("Server error: Missing session data.");
+        }
+        break;
+
+      case 401:
+        _error("Incorrect password. Please try again.");
+        passwordController.clear(); 
+        break;
+
+      case 404:
+        _error("No account found with this email.");
+        break;
+
+      case 429:
+        _error("Too many attempts. Please wait a moment.");
+        break;
+
+      case 500:
+        _error("Server error. Please try again later.");
+        break;
+
+      default:
+        // Use the message from your backend if it exists
+        String backendMsg = responseData is Map ? (responseData["message"] ?? "") : "";
+        _error(backendMsg.isNotEmpty ? backendMsg : "Login failed ($statusCode)");
+    }
+  } catch (e) {
+    debugPrint("Login Exception: $e");
+    if (e.toString().contains("SocketException")) {
+      _error("No internet connection.");
+    } else {
+      _error("Something went wrong. Please try again.");
+    }
+  } finally {
+    if (mounted) setState(() => loading = false);
+  }
+}
   void _navigateAfterSuccess(String email) {
     if (Navigator.canPop(context)) {
       Navigator.pop(context, email);
@@ -281,31 +326,76 @@ class _LoginViewState extends State<LoginPage> {
   }
 
   // --- Google Sign In ---
-  Future<void> _signInWithGoogle() async {
-    if (loading) return;
-    setState(() => loading = true);
-    try {
-      final userCredential = await GoogleSignInService.signInWithGoogle();
-      if (userCredential != null && mounted) {
-        final userEmail = userCredential.user?.email;
-        if (userEmail == null) return _error("Email not found.");
 
-        SnackbarUtils.showSuccess(context, "Logged in as $userEmail");
-        await GoogleSignInService.updateTokenOnBackend(userEmail);
-        
-        if (!mounted) return;
-        if (widget.isFromPremium) {
-          Navigator.pop(context, userEmail);
-        } else {
-          Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const BottomNavigationScreen()), (route) => false);
-        }
+   Future<void> _signInWithGoogle() async {
+  if (loading) return;
+  setState(() => loading = true);
+  try {
+    // 1. Sign in with Google via Firebase
+    final userCredential = await GoogleSignInService.signInWithGoogle();
+    if (userCredential == null || !mounted) return;
+
+    final user = userCredential.user;
+    if (user == null) return;
+
+    final userEmail = user.email;
+    if (userEmail == null) return;
+
+    // 2. Get fresh Firebase ID token
+    final firebaseIdToken = await user.getIdToken(true);
+    debugPrint('🔑 Got Firebase ID token, sending to server...');
+
+    // 3. Exchange Firebase token for YOUR server's JWT
+    final res = await AuthService().googleSignIn(firebaseIdToken!);
+debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
+
+    if (res["status"] == 200) {
+      final jwt = res["data"]["data"]["accessToken"];
+      
+      if (jwt == null) {
+        _error("Server did not return a token.");
+        return;
       }
-    } catch (e) {
-      _error("Google login failed.");
-    } finally {
-      if (mounted) setState(() => loading = false);
+
+      // 4. ✅ Save YOUR server's JWT (not the Firebase token)
+      await TokenService.saveGoogleSession(
+        token: jwt,
+        email: userEmail,
+      );
+      debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
+
+      if (!mounted) return;
+
+      // 5. Load profile and navigate
+      await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+
+      if (widget.isFromPremium) {
+        Navigator.pop(context, userEmail);
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+          (route) => false,
+        );
+      }
+
+      // 6. Sync FCM token (non-blocking, best-effort)
+      GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
+        debugPrint("Non-critical FCM sync error: $e");
+      });
+
+    } else {
+      debugPrint('❌ Server rejected token: ${res["data"]}');
+      _error("Google Sign In failed. Please try again.");
     }
+
+  } catch (e) {
+    debugPrint("Google Sign In Exception: $e");
+    _error("Google login failed.");
+  } finally {
+    if (mounted) setState(() => loading = false);
   }
+} 
 
   // --- Updated Input Field Widget ---
   Widget inputField(

@@ -1,60 +1,69 @@
 require('dotenv').config();
 const express = require('express');
-const cors = require('cors');
+const cors    = require('cors');
 const connectDB = require('./config/db');
+const admin     = require('firebase-admin');
 
-// Import Routes
-const authRoutes = require('./routes/auth.routes');
-const transactionRoutes = require('./routes/transaction.routes');
+// ── Firebase Admin ────────────────────────────────────────────────────────────
+const serviceAccount = require('./firebase-service-account.json');
+if (!admin.apps.length) {
+  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  console.log('🔥 Firebase Admin SDK Initialized');
+} else {
+  admin.app();
+  console.log('✅ Firebase already initialized');
+}
 
+// ── Import Routes ─────────────────────────────────────────────────────────────
+const authRoutes        = require('./routes/auth.routes.js');
+const transactionRoutes = require('./routes/transaction.routes.js');
+const paymentRoutes = require('./routes/payment.routes.js');
 const app = express();
-
-// --- 1. Middleware ---
-
-// CORS is essential for Flutter apps to talk to the backend
-app.use(cors()); 
-
-// Support JSON-encoded bodies (Standard for Flutter http.post)
-app.use(express.json()); 
-
-// Support URL-encoded bodies
+const auth = require("./controllers/auth.controller");
+// ── Middleware ────────────────────────────────────────────────────────────────
+app.use(cors());
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// --- 2. Routes ---
-
-// Based on your new setup:
-// These routes will likely be accessed as /api/auth/...
-app.use('/api/auth', authRoutes);
-
-// If transaction.routes.js defines router.get('/transactions'), 
-// the path will be /api/transactions
-app.use('/api', transactionRoutes); 
-
-// --- 3. Error Handling (Optional but Recommended) ---
+// ── Request Logger ────────────────────────────────────────────────────────────
 app.use((req, res, next) => {
-    console.log(`Incoming Request: ${req.method} ${req.url}`);
-    next();
+  console.log(`➡️  ${req.method} ${req.url}`);
+  next();
 });
 
-// --- 4. Database Connection & Server Startup ---
+// ── Routes ────────────────────────────────────────────────────────────────────
+// server.js — ORDER MATTERS
+app.use('/api/auth',    authRoutes);
+app.use('/api/payment', paymentRoutes);     
+app.use('/api',         transactionRoutes); 
+// server.js — add this AFTER all app.use() route lines
+
+// ── Global Error Handler ──────────────────────────────────────────────────────
+app.use((err, req, res, next) => {
+  console.error('[GLOBAL ERROR]', err.name, '-', err.message);
+  res.status(err.status || 500).json({
+    message: err.message || 'Internal server error',
+  });
+});
+
+// ── 404 Handler ───────────────────────────────────────────────────────────────
+app.use((req, res) => {
+  res.status(404).json({ message: `Route ${req.method} ${req.url} not found` });
+});
+// ── Start Server ──────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
-    try {
-        // Connect to MongoDB
-        await connectDB();
-        console.log('✅ MongoDB Connected Successfully');
-
-        // Start listening
-        // Note: Using '0.0.0.0' allows connections from the local network (like Android Emulator)
-        app.listen(PORT, '0.0.0.0', () => {
-            console.log(`🚀 Server is running on http://localhost:${PORT}`);
-            console.log(`📱 For Android Emulator, use: http://10.0.2.2:${PORT}/api`);
-        });
-    } catch (error) {
-        console.error('❌ Database Connection Failed:', error.message);
-        process.exit(1); // Exit process with failure
-    }
+  try {
+    await connectDB();
+    console.log('✅ MongoDB Connected');
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+      console.log(`📱 Android Emulator: http://10.0.2.2:${PORT}/api`);
+    });
+  } catch (error) {
+    console.error('❌ Startup Failed:', error.message);
+    process.exit(1);
+  }
 };
 
 startServer();

@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.example.spensr"
-    compileSdk = 35
+    compileSdk = 36
     buildToolsVersion = "35.0.0"
     ndkVersion = "28.2.13676358"
 
@@ -33,7 +33,7 @@ android {
         minSdk = 24
 
         // Target latest Android SDK for plugin compatibility
-        targetSdk = 35
+        targetSdk = 36
 
         versionCode = flutter.versionCode
         versionName = flutter.versionName

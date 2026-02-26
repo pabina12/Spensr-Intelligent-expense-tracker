@@ -223,7 +223,7 @@ class DailyView extends StatelessWidget {
                     onPressed: () {
                       transactionService.fetchTransactions();
                       // Also notify HomeViewModel if it has its own refresh method
-                      // ignore: invalid_use_of_protected_member
+                      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
                       homeViewModel.notifyListeners();
                                         },
                     style: ElevatedButton.styleFrom(

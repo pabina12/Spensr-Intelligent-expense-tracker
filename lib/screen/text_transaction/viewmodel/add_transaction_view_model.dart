@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/services/token_service.dart'; // Ensure this import is correct
 
 class Category {
   final int id;
@@ -16,8 +17,7 @@ class Category {
 }
 
 class AddTransactionViewModel extends BaseViewModel {
-  // 👇 Same base URL as above
-  static const String _baseUrl = 'http://10.0.2.2:5000/api'; // For Android emulator
+  static const String _baseUrl = 'http://10.0.2.2:5000/api';
 
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode amountFocusNode = FocusNode();
@@ -45,7 +45,7 @@ class AddTransactionViewModel extends BaseViewModel {
   Future<void> fetchCategories() async {
     setBusy(true);
     try {
-      await Future.delayed(Duration(milliseconds: 300));
+      await Future.delayed(const Duration(milliseconds: 300));
       _categories = [
         Category(id: 1, title: 'Food', emoji: '🍕'),
         Category(id: 2, title: 'Transport', emoji: '🚗'),
@@ -62,55 +62,56 @@ class AddTransactionViewModel extends BaseViewModel {
       ];
       _categories.sort((a, b) => a.id.compareTo(b.id));
     } catch (e) {
-      print('Error fetching categories: $e');
+      debugPrint('Error fetching categories: $e');
       _categories = [Category(id: 1, title: 'Other', emoji: '📁')];
     }
     setBusy(false);
-    notifyListeners();
   }
 
   Future<void> onSaveTransactionPressed() async {
     return runBusyFuture(_onSaveTransactionPressed());
-    
   }
 
   Future<void> _onSaveTransactionPressed() async {
     final title = transactionTitle.text.trim();
     final amountText = transactionAmount.text.trim();
     final amount = double.tryParse(amountText);
-    if (amount == null || amount <= 0) {
-      print('Invalid amount: $amountText');
+
+    // 1. Retrieve the email of the currently logged-in user
+    final String? userEmail = await TokenService.getUserEmail();
+
+    if (userEmail == null) {
+      debugPrint('Error: No active user session found.');
       return;
     }
 
-    jsonEncode({
-      'title': title,
-      'amount': amount,
-      'category': selectedCategory,
-      'isIncome': isIncome,
-      // createdAt will be set by backend (optional to send)
-    });
+    if (amount == null || amount <= 0) {
+      debugPrint('Invalid amount: $amountText');
+      return;
+    }
 
-final response = await http.post(
-      // 2. Combine to get /api/transactions
+    // 2. Attach 'email' to the body so the backend can link the transaction to this user
+    final response = await http.post(
       Uri.parse('$_baseUrl/transactions'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
-        'title': transactionTitle.text.trim(),
-        'amount': double.tryParse(transactionAmount.text.trim()),
+        'email': userEmail, // THIS ENSURES PER-USER DATA
+        'title': title,
+        'amount': amount,
         'category': selectedCategory,
         'isIncome': isIncome,
+        'createdAt': DateTime.now().toIso8601String(),
       }),
     );
-
+print("Response Body from Server: ${response.body}");
     if (response.statusCode == 201 || response.statusCode == 200) {
       transactionTitle.clear();
       transactionAmount.clear();
       _selectedCategory = "";
       notifyListeners();
     } else {
-      print('Failed to add: ${response.statusCode}');
-      throw Exception('Check if backend has POST /api/transactions');
+      debugPrint('Failed to add: ${response.statusCode}');
+      throw Exception('Failed to save transaction to backend');
     }
   }
 

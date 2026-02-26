@@ -1,45 +1,38 @@
-const express = require("express");
-const router = express.Router();
-const Transaction = require("../models/transaction.model");
+const express     = require("express");
+const router      = express.Router();
+const Transaction = require("../models/transaction.model.js");
+const User        = require("../models/user.js");
+const { protect } = require('../middleware/auth.middleware.js');
+const payment     = require('../controllers/payment.controller.js');
 
-// GET all transactions
+// ── Activate Premium (protected — token required) ─────────────────────────────
+// ✅ ONE route only — the old unprotected duplicate has been removed
+router.post('/transactions/activate-premium', protect, payment.activatePremium);
+
+// ── Get transactions for a user ───────────────────────────────────────────────
 router.get("/transactions", async (req, res) => {
   try {
-    const transactions = await Transaction.find().sort({ createdAt: -1 });
+    const { email } = req.query;
+    if (!email) {
+      return res.status(400).json({ message: "Email is required to fetch data" });
+    }
+    const transactions = await Transaction.find({ email }).sort({ createdAt: -1 });
     res.json(transactions);
   } catch (error) {
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// POST new transaction
+// ── Create new transaction ────────────────────────────────────────────────────
 router.post("/transactions", async (req, res) => {
-  const { title, amount, category, isIncome } = req.body;
+  const { title, amount, category, isIncome, email } = req.body;
   try {
-    const newTransaction = new Transaction({ title, amount, category, isIncome });
+    const newTransaction = new Transaction({ title, amount, category, isIncome, email });
     await newTransaction.save();
-    res.status(201).json({ message: "Transaction added successfully!" });
+    res.status(201).json(newTransaction);
   } catch (error) {
-    res.status(500).json({ message: "Server error" });
-  }
-});
-
-// POST Activate Premium
-// Ensure Flutter calls: http://10.0.2.2:5000/api/transactions/activate-premium
-router.post("/transactions/activate-premium", async (req, res) => {
-  const { email, plan } = req.body;
-  try {
-    console.log(`✅ Received Premium Request for: ${email} (Plan: ${plan})`);
-    
-    // Logic to update user database would go here
-    
-    res.status(200).json({ 
-      success: true, 
-      message: "Premium activated successfully!" 
-    });
-  } catch (error) {
-    console.error("Activation Error:", error);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.error("Save Error:", error.message);
+    res.status(500).json({ error: error.message });
   }
 });
 

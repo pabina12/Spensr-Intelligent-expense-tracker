@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/theme/app_colors.dart';
@@ -132,12 +133,18 @@ class TrialPage extends StatelessWidget {
                       height: 58,
                       child: CustomGradientButton(
                         borderRadius: 30,
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const PremiumPage(userEmail: '',)),
-                          );
-                        },
+                        // Update the onPressed in trial.dart
+onPressed: () {
+  // Get the current user email to pass it along
+  final String email = FirebaseAuth.instance.currentUser?.email ?? '';
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => PremiumPage(userEmail: email), // Remove 'const' here
+    ),
+  );
+},
                         buttonLabel: LocalizedStrings.startFreeTrial,
                       ),
                     ),

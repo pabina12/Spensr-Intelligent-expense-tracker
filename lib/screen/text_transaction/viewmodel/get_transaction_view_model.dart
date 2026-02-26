@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/services/token_service.dart';
 
 class TransactionModel {
   final String? id;
@@ -203,30 +204,37 @@ class GetTransactionViewModel extends ChangeNotifier {
   // static const String _baseUrl = 'https://your-deployed-url.com/api'; // When deployed (e.g., Render, Railway)
 
   Future<void> getSyncedTransactions() async {
-    _isBusy = true;
-    notifyListeners();
+  _isBusy = true;
+  notifyListeners();
 
-    try {
-      // 👇 THIS NOW HITS: http://10.0.2.2:5000/api/transactions
-      final response = await http.get(
-        Uri.parse('$_baseUrl/transactions'),
-        headers: {'Content-Type': 'application/json'},
-      );
-      
-      if (response.statusCode == 200) {
-        final List<dynamic> data = json.decode(response.body);
-        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
-        print('Success! Loaded ${_transactions.length} items');
-      } else {
-        print('Backend Error ${response.statusCode}: ${response.body}');
-      }
-    } catch (e) {
-      print('Network Error: $e');
-    } finally {
-      _isBusy = false;
-      notifyListeners();
+  try {
+    // 1. Get the current user's email
+    final String? userEmail = await TokenService.getUserEmail();
+
+    if (userEmail == null) {
+      print('Error: User not logged in');
+      _transactions = [];
+      return;
     }
+
+    // 2. Append the email to the URL as a query parameter
+    final response = await http.get(
+      Uri.parse('$_baseUrl/transactions?email=$userEmail'), 
+      headers: {'Content-Type': 'application/json'},
+    );
+    
+    if (response.statusCode == 200) {
+      final List<dynamic> data = json.decode(response.body);
+      _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+      print('Success! Loaded ${_transactions.length} items for $userEmail');
+    }
+  } catch (e) {
+    print('Network Error: $e');
+  } finally {
+    _isBusy = false;
+    notifyListeners();
   }
+}
   List<TransactionModel> get filteredTransactionsForSelectedDay {
     if (selectedDayIndex == null) return _transactions;
     final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
@@ -254,4 +262,10 @@ class GetTransactionViewModel extends ChangeNotifier {
   void initialize() {
     getSyncedTransactions();
   }
+  // Inside GetTransactionViewModel class
+void clearTransactions() {
+  _transactions = []; // Use the actual name of your list variable (e.g., _items)
+  var _error = null;
+  notifyListeners(); // This tells the UI to refresh and show an empty screen
+}
 }

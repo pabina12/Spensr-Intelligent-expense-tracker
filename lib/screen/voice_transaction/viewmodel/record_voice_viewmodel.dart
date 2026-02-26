@@ -4,7 +4,7 @@ class RecordVoiceViewModel extends BaseViewModel {
   final SpeechToText _speechToText = SpeechToText();
   bool _isListening = false;
   String _transcribedText = '';
-  double _soundLevel = 0.0; // To drive the glow intensity
+  double _soundLevel = 0.0;
 
   bool get isListening => _isListening;
   String get transcribedText => _transcribedText;
@@ -13,42 +13,59 @@ class RecordVoiceViewModel extends BaseViewModel {
   RecordVoiceViewModel() {
     _initSpeech();
   }
-  
-  bool? get isDisposed => null;
 
   Future<void> _initSpeech() async {
-    await _speechToText.initialize(
+    // Make sure to handle the case where the user denies permission
+    bool available = await _speechToText.initialize(
       onStatus: (status) {
         if (status == 'done' || status == 'notListening') {
           _isListening = false;
           _soundLevel = 0.0;
-          if (!isDisposed!) notifyListeners(); // Safe check
+          if (!disposed) notifyListeners();
         }
       },
+      onError: (errorNotification) => print('Error: $errorNotification'),
     );
+    if (!available) {
+      print("The user has denied the use of speech recognition.");
+    }
+  }
+
+  Future<void> stopAndClose() async {
+    if (_isListening) {
+      await _speechToText.stop();
+      _isListening = false;
+    }
   }
 
   void onMicTapped() async {
     if (_isListening) {
       await _speechToText.stop();
       _isListening = false;
-      _soundLevel = 0.0;
+      notifyListeners();
     } else {
+      // Clear previous text when starting a new session
       _transcribedText = "";
       _isListening = true;
-      if (!isDisposed!) notifyListeners();
+      notifyListeners();
 
       await _speechToText.listen(
         onResult: (result) {
+          // result.recognizedWords contains the text
           _transcribedText = result.recognizedWords;
-          if (result.finalResult) _isListening = false;
-          if (!isDisposed!) notifyListeners();
+          // notifyListeners() updates the UI immediately
+          if (!disposed) notifyListeners(); 
         },
-        // This provides the "ChatGPT" style reactive pulse
         onSoundLevelChange: (level) {
           _soundLevel = level;
-          if (!isDisposed!) notifyListeners();
+          if (!disposed) notifyListeners();
         },
+        // IMPORTANT: These settings ensure real-time updates
+        pauseFor: const Duration(seconds: 3),
+        listenFor: const Duration(seconds: 30),
+        partialResults: true, // This shows text WHILE you are speaking
+        cancelOnError: true,
+        listenMode: ListenMode.confirmation,
       );
     }
   }

@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>NSSpeechRecognitionUsageDescription</key>
-<string>Spensr needs permission to transcribe your voice into transaction details.</string>
 <key>NSMicrophoneUsageDescription</key>
-<string>Spensr needs microphone access to record your expense details.</string>
+<string>We need your mic for voice transactions</string>
+<key>NSSpeechRecognitionUsageDescription</key>
+<string>We need speech recognition to convert voice to text</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

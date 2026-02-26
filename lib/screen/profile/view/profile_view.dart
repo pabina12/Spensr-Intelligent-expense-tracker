@@ -1,8 +1,13 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // Added
+import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
+import 'package:spensr/services/token_service.dart';
+
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
+import 'package:spensr/screen/subscription/view/premium_page.dart';
+import 'package:spensr/services/transaction_service.dart';
 
 class AccountView extends StatefulWidget {
   const AccountView({super.key});
@@ -15,207 +20,310 @@ class _AccountViewState extends State<AccountView> {
   @override
   void initState() {
     super.initState();
-    // Fetch MongoDB data on load
     Future.microtask(() => context.read<ProfileViewModel>().loadUserData());
   }
 
   @override
   Widget build(BuildContext context) {
-    // Listen to the ViewModel
     final vm = context.watch<ProfileViewModel>();
+    const themeColor = Color(0xFF071126);
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B1C44), Color(0xFF07132E)],
+      backgroundColor: themeColor,
+      body: vm.isLoading
+          ? const Center(child: CircularProgressIndicator(color: Colors.blueAccent))
+          : SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 60),
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A1633),
+                      borderRadius: BorderRadius.circular(35),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildProfileHeader(vm),
+                        const SizedBox(height: 25),
+                        _buildUpgradeCard(context, vm),
+                        const SizedBox(height: 25),
+                        _buildMenuSection(context, vm),
+                        const SizedBox(height: 30),
+                        _buildLogoutButton(context, vm),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 100),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildProfileHeader(ProfileViewModel vm) {
+    // ✅ Plan badge colour based on plan key
+    final Color planColor = switch (vm.planKey) {
+      'trial'     => Colors.blue,
+      'elite'     => Colors.purple,
+      'royal'     => Colors.orange,
+      'unlimited' => Colors.green,
+      _           => Colors.grey, // 'none'
+    };
+
+    return Column(
+      children: [
+        CircleAvatar(
+          radius: 55,
+          backgroundImage: NetworkImage(vm.profileImage),
+          backgroundColor: Colors.white10,
+        ),
+        const SizedBox(height: 15),
+        Text(
+          'Hey, ${vm.name}!',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        child: SafeArea(
-          child: vm.isLoading
-              ? const Center(child: CircularProgressIndicator(color: Colors.blueAccent))
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
-                      ),
-                      const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-                      /// Profile Section (Dynamic)
-                      Center(
-                        child: Column(
-                          children: [
-                            CircleAvatar(
-                              radius: 42,
-                              backgroundColor: Colors.white10,
-                              backgroundImage: NetworkImage(vm.profileImage),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Hey, ${vm.name}!',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _buildStatusBadge(vm.isPremium),
-                          ],
-                        ),
-                      ),
+        // ── Plan badge + countdown row ────────────────────────────────────────
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Plan Badge
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: planColor.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: planColor.withOpacity(0.5)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    vm.planKey == 'none'
+                        ? Icons.lock_outline
+                        : Icons.workspace_premium,
+                    color: planColor,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    vm.planName, // "No Plan" | "7-Day Trial" | "Elite" | "Royal" | "Unlimited"
+                    style: TextStyle(
+                      color: planColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
-                      const SizedBox(height: 24),
-                      _UpgradeCard(isPremium: vm.isPremium),
-                      const SizedBox(height: 20),
-                      _SettingsCard(vm: vm),
-                    ],
+            // ✅ Countdown badge — only for finite plans (not 'none' or 'unlimited')
+            if (vm.timeLeft.isNotEmpty && vm.planKey != 'unlimited') ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: vm.timeLeft == 'Expired'
+                      ? Colors.red.withOpacity(0.15)
+                      : Colors.redAccent.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: vm.timeLeft == 'Expired'
+                        ? Colors.red.withOpacity(0.6)
+                        : Colors.redAccent.withOpacity(0.5),
                   ),
                 ),
+                child: Text(
+                  vm.timeLeft,
+                  style: TextStyle(
+                    color: vm.timeLeft == 'Expired' ? Colors.red : Colors.redAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+
+            // ✅ Unlimited — show ∞ badge instead of countdown
+            if (vm.planKey == 'unlimited') ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.green.withOpacity(0.5)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.all_inclusive, color: Colors.green, size: 13),
+                    SizedBox(width: 4),
+                    Text(
+                      'Never expires',
+                      style: TextStyle(
+                        color: Colors.green,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildStatusBadge(bool isPremium) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: (isPremium ? Colors.amber : Colors.orange).withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
+  Widget _buildUpgradeCard(BuildContext context, ProfileViewModel vm) {
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)),
       ),
-      child: Text(
-        isPremium ? '👑 Premium' : '⭐ Standard',
-        style: TextStyle(
-          color: isPremium ? Colors.amber : Colors.orange,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-// --- HELPER WIDGETS (Moved outside the state class) ---
-
-class _UpgradeCard extends StatelessWidget {
-  final bool isPremium;
-  const _UpgradeCard({required this.isPremium});
-
-  @override
-  Widget build(BuildContext context) {
-    if (isPremium) return const SizedBox.shrink();
-
-    return GestureDetector(
-      onTap: () {
-        // TODO: Navigate to Payment Screen
-      },
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(16),
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              height: 50,
+              width: 50,
               decoration: BoxDecoration(
-                color: Colors.blueAccent,
-                borderRadius: BorderRadius.circular(12),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF00D2FF), Color(0xFF3A7BD5)],
+                ),
+                borderRadius: BorderRadius.circular(15),
               ),
               child: const Icon(Icons.auto_awesome, color: Colors.white),
             ),
-            const SizedBox(width: 12),
-            const Expanded(
+            const SizedBox(width: 15),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Upgrade Your Plan',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                  SizedBox(height: 4),
-                  Text('And get more features',
-                      style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  // ✅ Change label based on whether user has a plan
+                  Text(
+                    vm.planKey == 'none' ? "Upgrade Your Plan" : "Manage Your Plan",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    vm.planKey == 'none'
+                        ? "Unlock premium features"
+                        : "View or change your subscription",
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14),
           ],
         ),
       ),
     );
   }
-}
 
-class _SettingsCard extends StatelessWidget {
-  final ProfileViewModel vm;
-  const _SettingsCard({required this.vm});
+  Widget _buildMenuSection(BuildContext context, ProfileViewModel vm) {
+    return Column(
+      children: [
+        _menuItem(Icons.person_outline, "Personal Details", Colors.blueAccent, () {}),
+        _menuItem(Icons.security, "Security", Colors.cyanAccent, () {}),
+        _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue, () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)),
+          );
+        }),
+        _menuItem(Icons.notifications_none, "Notification", Colors.lightBlue, () {}),
+        _menuItem(Icons.palette_outlined, "Theme", Colors.cyan, () {}),
+      ],
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        children: [
-          _SettingTile(icon: Icons.person, title: 'Personal Details', onTap: () {}),
-          _SettingTile(icon: Icons.workspace_premium, title: 'Choose a Plan', onTap: () {}),
-          const Divider(color: Colors.white24, indent: 20, endIndent: 20),
-          _SettingTile(
-            icon: Icons.logout,
-            title: 'Logout',
-            isLogout: true,
-            onTap: () async {
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.remove('auth_token');
-              if (context.mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                  (route) => false,
-                );
-              }
-            },
+  Widget _menuItem(IconData icon, String title, Color iconColor, VoidCallback onTap) {
+    return ListTile(
+      onTap: onTap,
+      leading: Icon(icon, color: iconColor),
+      title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 16)),
+      trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 14),
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  Widget _buildLogoutButton(BuildContext context, ProfileViewModel vm) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF1B2544),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+        onPressed: () => _confirmLogout(context, vm),
+        child: const Text(
+          "Logout",
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
           ),
-        ],
+        ),
       ),
     );
   }
-}
 
-class _SettingTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final bool isLogout;
+  void _confirmLogout(BuildContext context, ProfileViewModel vm) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0A1633),
+        title: const Text("Logout", style: TextStyle(color: Colors.white)),
+        content: const Text(
+          "Confirm logout from Spensr?",
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+              await TokenService.clear();
 
-  const _SettingTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.isLogout = false,
-  });
+              context.read<ProfileViewModel>().clearProfile();
+              context.read<TransactionService>().clearData();
+              context.read<GetTransactionViewModel>().clearTransactions();
 
-  @override
-  Widget build(BuildContext context) {
-    final color = isLogout ? Colors.redAccent : Colors.white;
-
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(
-        title,
-        style: TextStyle(color: color, fontWeight: FontWeight.w500),
+              if (mounted) {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                  (r) => false,
+                );
+              }
+            },
+            child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
       ),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white70),
-      onTap: onTap,
     );
   }
 }

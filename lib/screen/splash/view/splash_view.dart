@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
-// import 'package:spensr/screen/onboarding/viewmodel/onboarding_view_model.dart';
+import 'package:spensr/screen/bottom_navigation_screen.dart';
+import 'package:spensr/services/token_service.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -43,13 +44,30 @@ class _SplashViewState extends State<SplashView>
 
     _controller.forward();
 
-    Timer(const Duration(seconds: 3), () {
+    // Trigger the conditional navigation
+    _checkAuthAndNavigate();
+  }
+
+  Future<void> _checkAuthAndNavigate() async {
+    // Show splash for 3 seconds
+    await Future.delayed(const Duration(seconds: 3));
+
+    // Check for existing session token
+    final String? token = await TokenService.getToken();
+
+    if (!mounted) return;
+
+    if (token != null && token.isNotEmpty) {
+      // 1. FOR LOGGED IN USERS: Skip onboarding and go to app
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const OnboardingView(),
-        ),
+        MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
       );
-    });
+    } else {
+      // 2. FOR NOT LOGGED IN USERS: Do NOT skip, go to Onboarding
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const OnboardingView()),
+      );
+    }
   }
 
   @override
