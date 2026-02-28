@@ -265,7 +265,6 @@ class GetTransactionViewModel extends ChangeNotifier {
   // Inside GetTransactionViewModel class
 void clearTransactions() {
   _transactions = []; // Use the actual name of your list variable (e.g., _items)
-  var _error = null;
   notifyListeners(); // This tells the UI to refresh and show an empty screen
 }
 }

@@ -1,13 +1,17 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/services/token_service.dart';
-
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/services/transaction_service.dart';
+import 'package:spensr/theme/app_theme_manager.dart';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class AccountView extends StatefulWidget {
   const AccountView({super.key});
@@ -25,11 +29,20 @@ class _AccountViewState extends State<AccountView> {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<ProfileViewModel>();
-    const themeColor = Color(0xFF071126);
+    final vm           = context.watch<ProfileViewModel>();
+    final themeManager = context.watch<AppThemeManager>();
+    final isDark       = themeManager.isDark;
+
+    final bgColor       = isDark ? const Color(0xFF071126) : const Color(0xFFF0F4FF);
+    final cardColor     = isDark ? const Color(0xFF0A1633) : Colors.white;
+    final titleColor    = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subtitleColor = isDark ? Colors.white38 : Colors.black38;
+    final menuTextColor  = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final menuTrailColor = isDark ? Colors.white24 : Colors.black26;
+    final logoutBG      = isDark ? const Color(0xFF1B2544) : const Color(0xFFEEF2FF);
 
     return Scaffold(
-      backgroundColor: themeColor,
+      backgroundColor: bgColor,
       body: vm.isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.blueAccent))
           : SingleChildScrollView(
@@ -40,18 +53,21 @@ class _AccountViewState extends State<AccountView> {
                     margin: const EdgeInsets.symmetric(horizontal: 20),
                     padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0A1633),
+                      color: cardColor,
                       borderRadius: BorderRadius.circular(35),
+                      boxShadow: isDark
+                          ? []
+                          : [const BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, 4))],
                     ),
                     child: Column(
                       children: [
-                        _buildProfileHeader(vm),
+                        _buildProfileHeader(vm, titleColor, subtitleColor, isDark),
                         const SizedBox(height: 25),
-                        _buildUpgradeCard(context, vm),
+                        _buildUpgradeCard(context, vm, isDark),
                         const SizedBox(height: 25),
-                        _buildMenuSection(context, vm),
+                        _buildMenuSection(context, vm, menuTextColor, menuTrailColor, subtitleColor, themeManager, isDark),
                         const SizedBox(height: 30),
-                        _buildLogoutButton(context, vm),
+                        _buildLogoutButton(context, vm, logoutBG, titleColor),
                       ],
                     ),
                   ),
@@ -62,39 +78,66 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  Widget _buildProfileHeader(ProfileViewModel vm) {
-    // ✅ Plan badge colour based on plan key
+  // ── Profile Header ──────────────────────────────────────────────────────────
+  Widget _buildProfileHeader(
+    ProfileViewModel vm,
+    Color titleColor,
+    Color subtitleColor,
+    bool isDark,
+  ) {
     final Color planColor = switch (vm.planKey) {
       'trial'     => Colors.blue,
       'elite'     => Colors.purple,
       'royal'     => Colors.orange,
       'unlimited' => Colors.green,
-      _           => Colors.grey, // 'none'
+      _           => Colors.grey,
     };
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 55,
-          backgroundImage: NetworkImage(vm.profileImage),
-          backgroundColor: Colors.white10,
+        // ── Avatar with edit button ────────────────────────────────────────
+        Stack(
+          children: [
+            CircleAvatar(
+              radius: 55,
+              backgroundImage: NetworkImage(vm.profileImage),
+              backgroundColor: Colors.white10,
+            ),
+            Positioned(
+              bottom: 0,
+              right: 0,
+              child: GestureDetector(
+                onTap: () => _showEditProfileSheet(context, vm, isDark),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6366F1),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF0A1633) : Colors.white,
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(Icons.edit, color: Colors.white, size: 14),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 15),
         Text(
           'Hey, ${vm.name}!',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: titleColor, fontSize: 22, fontWeight: FontWeight.bold),
         ),
+        const SizedBox(height: 4),
+        if (vm.email.isNotEmpty)
+          Text(vm.email, style: TextStyle(color: subtitleColor, fontSize: 13)),
         const SizedBox(height: 10),
 
-        // ── Plan badge + countdown row ────────────────────────────────────────
+        // ── Plan badges ────────────────────────────────────────────────────
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Plan Badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
@@ -106,53 +149,33 @@ class _AccountViewState extends State<AccountView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    vm.planKey == 'none'
-                        ? Icons.lock_outline
-                        : Icons.workspace_premium,
+                    vm.planKey == 'none' ? Icons.lock_outline : Icons.workspace_premium,
                     color: planColor,
                     size: 16,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    vm.planName, // "No Plan" | "7-Day Trial" | "Elite" | "Royal" | "Unlimited"
-                    style: TextStyle(
-                      color: planColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    vm.planName,
+                    style: TextStyle(color: planColor, fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
             ),
-
-            // ✅ Countdown badge — only for finite plans (not 'none' or 'unlimited')
             if (vm.timeLeft.isNotEmpty && vm.planKey != 'unlimited') ...[
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: vm.timeLeft == 'Expired'
-                      ? Colors.red.withOpacity(0.15)
-                      : Colors.redAccent.withOpacity(0.15),
+                  color: Colors.redAccent.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: vm.timeLeft == 'Expired'
-                        ? Colors.red.withOpacity(0.6)
-                        : Colors.redAccent.withOpacity(0.5),
-                  ),
+                  border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
                 ),
                 child: Text(
                   vm.timeLeft,
-                  style: TextStyle(
-                    color: vm.timeLeft == 'Expired' ? Colors.red : Colors.redAccent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
-
-            // ✅ Unlimited — show ∞ badge instead of countdown
             if (vm.planKey == 'unlimited') ...[
               const SizedBox(width: 8),
               Container(
@@ -169,11 +192,7 @@ class _AccountViewState extends State<AccountView> {
                     SizedBox(width: 4),
                     Text(
                       'Never expires',
-                      style: TextStyle(
-                        color: Colors.green,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -185,7 +204,316 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  Widget _buildUpgradeCard(BuildContext context, ProfileViewModel vm) {
+  // ── Edit Profile Bottom Sheet ───────────────────────────────────────────────
+  void _showEditProfileSheet(BuildContext context, ProfileViewModel vm, bool isDark) {
+    final nameController   = TextEditingController(text: vm.name);
+    final emailController  = TextEditingController(text: vm.email);
+    final phoneController  = TextEditingController();
+    File? pickedImage;
+    bool isSaving = false;
+
+    final sheetBG   = isDark ? const Color(0xFF0A1633) : Colors.white;
+    final inputBG   = isDark ? const Color(0xFF1A2550) : const Color(0xFFF5F7FF);
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final hintColor = isDark ? Colors.white38 : Colors.black38;
+    final labelColor = isDark ? Colors.white60 : Colors.black54;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Container(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              top: 24,
+              left: 24,
+              right: 24,
+            ),
+            decoration: BoxDecoration(
+              color: sheetBG,
+              borderRadius: const BorderRadius.only(
+                topLeft:  Radius.circular(28),
+                topRight: Radius.circular(28),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Handle ───────────────────────────────────────────────────
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 20),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+
+                // ── Title ─────────────────────────────────────────────────────
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Edit Profile',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close, color: hintColor),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // ── Avatar picker ─────────────────────────────────────────────
+                Center(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final picker = ImagePicker();
+                      final picked = await picker.pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 512,
+                        maxHeight: 512,
+                        imageQuality: 80,
+                      );
+                      if (picked != null) {
+                        setSheetState(() => pickedImage = File(picked.path));
+                      }
+                    },
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 45,
+                          backgroundColor: Colors.white10,
+                          backgroundImage: pickedImage != null
+                              ? FileImage(pickedImage!) as ImageProvider
+                              : NetworkImage(vm.profileImage),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF6366F1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.camera_alt, color: Colors.white, size: 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // ── Name field ────────────────────────────────────────────────
+                _inputField(
+                  controller: nameController,
+                  label:      'Full Name',
+                  icon:       Icons.person_outline,
+                  bgColor:    inputBG,
+                  textColor:  textColor,
+                  hintColor:  hintColor,
+                  labelColor: labelColor,
+                ),
+                const SizedBox(height: 14),
+
+                // ── Email field ───────────────────────────────────────────────
+                _inputField(
+                  controller:  emailController,
+                  label:       'Email Address',
+                  icon:        Icons.email_outlined,
+                  bgColor:     inputBG,
+                  textColor:   textColor,
+                  hintColor:   hintColor,
+                  labelColor:  labelColor,
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 14),
+
+                // ── Phone field ───────────────────────────────────────────────
+                _inputField(
+                  controller:  phoneController,
+                  label:       'Phone Number',
+                  icon:        Icons.phone_outlined,
+                  bgColor:     inputBG,
+                  textColor:   textColor,
+                  hintColor:   hintColor,
+                  labelColor:  labelColor,
+                  keyboardType: TextInputType.phone,
+                  hint:        '+977 98XXXXXXXX',
+                ),
+                const SizedBox(height: 28),
+
+                // ── Save button ───────────────────────────────────────────────
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            setSheetState(() => isSaving = true);
+                            await _saveProfile(
+                              context: context,
+                              ctx:     ctx,
+                              vm:      vm,
+                              name:    nameController.text.trim(),
+                              email:   emailController.text.trim(),
+                              phone:   phoneController.text.trim(),
+                              image:   pickedImage,
+                            );
+                            setSheetState(() => isSaving = false);
+                          },
+                    child: isSaving
+                        ? const SizedBox(
+                            height: 20,
+                            width:  20,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Save Changes',
+                            style: TextStyle(
+                              color:      Colors.white,
+                              fontSize:   16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ── Input field helper ──────────────────────────────────────────────────────
+  Widget _inputField({
+    required TextEditingController controller,
+    required String                label,
+    required IconData              icon,
+    required Color                 bgColor,
+    required Color                 textColor,
+    required Color                 hintColor,
+    required Color                 labelColor,
+    TextInputType keyboardType = TextInputType.text,
+    String?       hint,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(color: labelColor, fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: TextField(
+            controller:   controller,
+            keyboardType: keyboardType,
+            style: TextStyle(color: textColor, fontSize: 15),
+            decoration: InputDecoration(
+              prefixIcon:     Icon(icon, color: hintColor, size: 20),
+              hintText:       hint ?? 'Enter $label',
+              hintStyle:      TextStyle(color: hintColor, fontSize: 14),
+              border:         InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Save profile to backend ─────────────────────────────────────────────────
+  Future<void> _saveProfile({
+    required BuildContext    context,
+    required BuildContext    ctx,
+    required ProfileViewModel vm,
+    required String          name,
+    required String          email,
+    required String          phone,
+    File?                    image,
+  }) async {
+    try {
+      final token = await TokenService.getToken();
+      if (token == null) return;
+
+      // Build multipart request to support optional image upload
+      final uri     = Uri.parse('http://10.0.2.2:5000/api/auth/profile/update');
+      final request = http.MultipartRequest('PATCH', uri)
+        ..headers['Authorization'] = 'Bearer $token'
+        ..fields['name']  = name
+        ..fields['email'] = email
+        ..fields['phone'] = phone;
+
+      if (image != null) {
+        request.files.add(await http.MultipartFile.fromPath('profileImage', image.path));
+      }
+
+      final streamed = await request.send();
+      final response = await http.Response.fromStream(streamed);
+
+      if (!context.mounted) return;
+
+      if (response.statusCode == 200) {
+        // Reload profile to reflect changes
+        await context.read<ProfileViewModel>().loadUserData();
+        Navigator.pop(ctx);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:         Text('Profile updated successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        final err = jsonDecode(response.body);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content:         Text(err['message'] ?? 'Update failed'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Profile update error: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:         Text('Network error. Please try again.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  // ── Upgrade card ────────────────────────────────────────────────────────────
+  Widget _buildUpgradeCard(BuildContext context, ProfileViewModel vm, bool isDark) {
     return InkWell(
       onTap: () => Navigator.push(
         context,
@@ -194,14 +522,14 @@ class _AccountViewState extends State<AccountView> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFEEF2FF),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           children: [
             Container(
               height: 50,
-              width: 50,
+              width:  50,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFF00D2FF), Color(0xFF3A7BD5)],
@@ -215,11 +543,10 @@ class _AccountViewState extends State<AccountView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ✅ Change label based on whether user has a plan
                   Text(
                     vm.planKey == 'none' ? "Upgrade Your Plan" : "Manage Your Plan",
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF1A1D23),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -227,76 +554,127 @@ class _AccountViewState extends State<AccountView> {
                     vm.planKey == 'none'
                         ? "Unlock premium features"
                         : "View or change your subscription",
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    style: TextStyle(
+                      color: isDark ? Colors.white38 : Colors.black38,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14),
+            Icon(
+              Icons.arrow_forward_ios,
+              color: isDark ? Colors.white38 : Colors.black26,
+              size: 14,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMenuSection(BuildContext context, ProfileViewModel vm) {
+  // ── Menu section ────────────────────────────────────────────────────────────
+  Widget _buildMenuSection(
+    BuildContext context,
+    ProfileViewModel vm,
+    Color textColor,
+    Color trailColor,
+    Color subtitleColor,
+    AppThemeManager themeManager,
+    bool isDark,
+  ) {
     return Column(
       children: [
-        _menuItem(Icons.person_outline, "Personal Details", Colors.blueAccent, () {}),
-        _menuItem(Icons.security, "Security", Colors.cyanAccent, () {}),
-        _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue, () {
+        // ✅ Personal Details now opens edit sheet
+        _menuItem(Icons.person_outline, "Personal Details", Colors.blueAccent, textColor, trailColor, () {
+          _showEditProfileSheet(context, vm, isDark);
+        }),
+        _menuItem(Icons.security,                   "Security",      Colors.cyanAccent, textColor, trailColor, () {}),
+        _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue,       textColor, trailColor, () {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)),
           );
         }),
-        _menuItem(Icons.notifications_none, "Notification", Colors.lightBlue, () {}),
-        _menuItem(Icons.palette_outlined, "Theme", Colors.cyan, () {}),
+        _menuItem(Icons.notifications_none, "Notification", Colors.lightBlue, textColor, trailColor, () {}),
+
+        // ── Theme toggle ──────────────────────────────────────────────────────
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: Colors.cyan),
+          title:    Text("Theme", style: TextStyle(color: textColor, fontSize: 16)),
+          subtitle: Text(
+            isDark ? "Dark mode" : "Light mode",
+            style: TextStyle(color: subtitleColor, fontSize: 12),
+          ),
+          trailing: Switch(
+            value:       !isDark,
+            activeColor: const Color(0xFF6366F1),
+            onChanged:   (_) => themeManager.toggleTheme(),
+            thumbIcon: WidgetStateProperty.resolveWith(
+              (states) => Icon(
+                isDark ? Icons.dark_mode : Icons.light_mode,
+                size: 14, color: Colors.white,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _menuItem(IconData icon, String title, Color iconColor, VoidCallback onTap) {
+  Widget _menuItem(
+    IconData icon,
+    String title,
+    Color iconColor,
+    Color textColor,
+    Color trailColor,
+    VoidCallback onTap,
+  ) {
     return ListTile(
-      onTap: onTap,
-      leading: Icon(icon, color: iconColor),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 16)),
-      trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 14),
+      onTap:    onTap,
+      leading:  Icon(icon, color: iconColor),
+      title:    Text(title, style: TextStyle(color: textColor, fontSize: 16)),
+      trailing: Icon(Icons.arrow_forward_ios, color: trailColor, size: 14),
       contentPadding: EdgeInsets.zero,
     );
   }
 
-  Widget _buildLogoutButton(BuildContext context, ProfileViewModel vm) {
+  // ── Logout button ────────────────────────────────────────────────────────────
+  Widget _buildLogoutButton(
+    BuildContext context,
+    ProfileViewModel vm,
+    Color bgColor,
+    Color textColor,
+  ) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF1B2544),
+          backgroundColor: bgColor,
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          elevation: 0,
         ),
         onPressed: () => _confirmLogout(context, vm),
-        child: const Text(
+        child: Text(
           "Logout",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 16),
         ),
       ),
     );
   }
 
   void _confirmLogout(BuildContext context, ProfileViewModel vm) {
+    final isDark = context.read<AppThemeManager>().isDark;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0A1633),
-        title: const Text("Logout", style: TextStyle(color: Colors.white)),
-        content: const Text(
+        backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
+        title:   Text("Logout", style: TextStyle(color: isDark ? Colors.white : Colors.black)),
+        content: Text(
           "Confirm logout from Spensr?",
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
         ),
         actions: [
           TextButton(
@@ -307,11 +685,9 @@ class _AccountViewState extends State<AccountView> {
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
               await TokenService.clear();
-
               context.read<ProfileViewModel>().clearProfile();
               context.read<TransactionService>().clearData();
               context.read<GetTransactionViewModel>().clearTransactions();
-
               if (mounted) {
                 Navigator.pushAndRemoveUntil(
                   context,
@@ -327,3 +703,4 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 }
+

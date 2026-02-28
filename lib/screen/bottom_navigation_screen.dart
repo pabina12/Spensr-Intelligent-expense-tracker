@@ -1,11 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart'; 
-import 'package:spensr/screen/buttom%20navigation/chart_screen.dart';
-import 'package:spensr/screen/buttom%20navigation/home_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:spensr/screen/chart/view/chart.dart'; 
+import 'package:spensr/screen/home/view/homeview.dart';
 import 'package:spensr/screen/profile/view/profile_view.dart';
-import 'package:spensr/screen/buttom%20navigation/report_screen.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
+import 'package:spensr/screen/report/view/report.dart';
 import 'package:spensr/screen/voice_transaction/view/record_voice.dart';
 
 @RoutePage()

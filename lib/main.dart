@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -53,7 +52,8 @@ Future<void> main() async {
   );
 
   await NotificationService.initialize();
-  
+  final themeManager = AppThemeManager();
+  await themeManager.loadTheme();
   // Sync session on startup
   final currentUser = FirebaseAuth.instance.currentUser;
   if (currentUser != null && currentUser.email != null) {
@@ -63,6 +63,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: themeManager),
         ChangeNotifierProvider(create: (_) => AppThemeManager()),
         ChangeNotifierProvider(create: (_) => TransactionService()),
         ChangeNotifierProvider(create: (_) => ProfileViewModel()),

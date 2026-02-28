@@ -5,7 +5,7 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '^3.10.0'  # Add the SDK constraint here
+  sdk: '^3.10.0'
 
 dependencies:
   flutter:
@@ -17,49 +17,65 @@ dependencies:
   firebase_auth: ^6.1.2
   objectbox: ^5.0.4
   objectbox_flutter_libs: ^5.0.4
-  stacked: ^3.5.0  # For state management
-  stacked_services: ^1.6.0  # For navigation and services
-  provider: ^6.1.2  # Optional: For simple state management or dependency injection
-  auto_route: ^11.0.0  # Routing
+  stacked: ^3.5.0
+  stacked_services: ^1.6.0
+  provider: ^6.1.2
+  auto_route: ^11.0.0
   speech_to_text: ^7.0.0
   permission_handler: ^11.3.1
-  
-  # For charts
   fl_chart: ^1.1.1
   intl: ^0.19.0
-  dio: ^5.1.0  # Add the dio package for HTTP requests
+  dio: ^5.1.0
   flutter_svg: ^2.2.3
   shared_preferences: ^2.5.4
   http: ^1.6.0
   google_sign_in: ^7.2.0
   cloud_firestore: ^6.1.2
-  flutter_launcher_icons: ^0.14.4
-
-  esewa_flutter_sdk:
-    path: ./external_sdk/esewa_sdk/esewa_flutter_sdk 
   firebase_messaging: ^16.1.1
   flutter_local_notifications: ^20.0.0
+  image_picker: ^1.1.2
+
+  esewa_flutter_sdk:
+    path: ./external_sdk/esewa_sdk/esewa_flutter_sdk
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-
   flutter_lints: ^6.0.0
   injectable_generator: ^2.7.0
-  # Code generation
   auto_route_generator: ^10.4.0
   build_runner: ^2.4.6
   collection: ^1.15.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/  # Add your images or other assets here
+    - assets/images/
     - assets/icons/
 
+# ── App Icon Config ───────────────────────────────────────────────────────────
 flutter_launcher_icons:
   android: 'launcher_icon'
   ios: 'app_icon'
   image_path: "assets/icons/logo.png"
   min_sdk_android: 21
   remove_alpha_ios: true
+  adaptive_icon_foreground: "assets/icons/logo.png"
+  adaptive_icon_background: "#07132E"
+  # ✅ This generates launcher_icon_round automatically
+  adaptive_icon_round: "assets/icons/logo.png"
+
+ 
+  # ── Web (optional) ────────────────────────────────────────────────────────
+  web:
+    generate: true
+    image_path: "assets/icons/logo.png"
+    background_color: "#07132E"
+    theme_color: "#6366F1"
+
+  # ── Windows (optional) ────────────────────────────────────────────────────
+  windows:
+    generate: true
+    image_path: "assets/icons/logo.png"
+    icon_size: 48

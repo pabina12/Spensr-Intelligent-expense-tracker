@@ -81,6 +81,7 @@ class AuthService {
   }
 
   static Future<Future<String?>> getToken() async {
+    // ignore: null_argument_to_non_null_type
     return Future.value(null);
   }
 }

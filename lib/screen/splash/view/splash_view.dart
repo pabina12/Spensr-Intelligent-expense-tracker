@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/services/token_service.dart';
+import 'package:spensr/theme/app_theme_manager.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -43,27 +45,19 @@ class _SplashViewState extends State<SplashView>
     );
 
     _controller.forward();
-
-    // Trigger the conditional navigation
     _checkAuthAndNavigate();
   }
 
   Future<void> _checkAuthAndNavigate() async {
-    // Show splash for 3 seconds
     await Future.delayed(const Duration(seconds: 3));
-
-    // Check for existing session token
     final String? token = await TokenService.getToken();
-
     if (!mounted) return;
 
     if (token != null && token.isNotEmpty) {
-      // 1. FOR LOGGED IN USERS: Skip onboarding and go to app
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
       );
     } else {
-      // 2. FOR NOT LOGGED IN USERS: Do NOT skip, go to Onboarding
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const OnboardingView()),
       );
@@ -78,59 +72,120 @@ class _SplashViewState extends State<SplashView>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.watch<AppThemeManager>().isDark;
+
+    // Background: deep navy in dark, soft indigo-tinted white in light
+    final bgColor      = isDark ? const Color(0xFF07132E) : const Color(0xFFF0F4FF);
+    final titleColor   = isDark ? Colors.white            : const Color(0xFF1A1D23);
+    final subColor     = isDark ? Colors.white70          : Colors.black54;
+    final taglineColor = isDark ? Colors.white60          : Colors.black38;
+
+    // Gradient overlay for depth
+    final gradientColors = isDark
+        ? [const Color(0xFF07132E), const Color(0xFF0D1B3E)]
+        : [const Color(0xFFF0F4FF), const Color(0xFFE8EEFF)];
+
     return Scaffold(
       body: Container(
-        color: const Color(0xFF07132E),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: gradientColors,
+          ),
+        ),
         child: SafeArea(
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                // ── Logo ────────────────────────────────────────────────────
                 ScaleTransition(
                   scale: _scale,
-                  child: Image.asset(
-                    'assets/images/logo.png',
-                    width: 180,
-                    height: 180,
-                    fit: BoxFit.contain,
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDark
+                          ? Colors.white.withOpacity(0.05)
+                          : const Color(0xFF6366F1).withOpacity(0.08),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF6366F1).withOpacity(isDark ? 0.3 : 0.15),
+                          blurRadius: 40,
+                          spreadRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 140,
+                      height: 140,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
+
                 const SizedBox(height: 32),
+
+                // ── App name ─────────────────────────────────────────────────
                 FadeTransition(
                   opacity: _fade,
-                  child: const Text(
+                  child: Text(
                     'Spensr',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.1,
+                      color: titleColor,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+
+                const SizedBox(height: 8),
+
+                // ── Subtitle ──────────────────────────────────────────────────
                 FadeTransition(
                   opacity: _fade,
-                  child: const Text(
+                  child: Text(
                     'Smart Expense & Income Tracker',
                     style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 16,
+                      color: subColor,
+                      fontSize: 15,
                       fontWeight: FontWeight.w400,
+                      letterSpacing: 0.3,
                     ),
                   ),
                 ),
+
                 const SizedBox(height: 80),
+
+                // ── Tagline ───────────────────────────────────────────────────
                 SlideTransition(
                   position: _slide,
                   child: FadeTransition(
                     opacity: _fade,
-                    child: const Text(
-                      "Just say it, we'll track it.",
-                      style: TextStyle(
-                        color: Colors.white60,
-                        fontSize: 16,
-                      ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 2,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF6366F1).withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        Text(
+                          "Just say it, we'll track it.",
+                          style: TextStyle(
+                            color: taglineColor,
+                            fontSize: 15,
+                            fontStyle: FontStyle.italic,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

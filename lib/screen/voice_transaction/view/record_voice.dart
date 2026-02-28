@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 import 'package:auto_route/auto_route.dart';
-// Added for debugPrint
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:stacked/stacked.dart';
-
-// Internal Project Imports
+import 'package:provider/provider.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
 import 'package:spensr/common/ui/custom_scaffold.dart';
 import 'package:spensr/screen/text_transaction/view/add_transaction_view.dart';
+import 'package:spensr/theme/app_theme_manager.dart';
 
 @RoutePage()
 class VoiceScreen extends StatelessWidget {
@@ -17,6 +16,13 @@ class VoiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.watch<AppThemeManager>().isDark;
+
+    // Voice screen stays dark/immersive always — but lightens slightly in light mode
+    final bgCenter  = isDark ? const Color(0xFF0D1B3E) : const Color(0xFF1A2550);
+    final bgOuter   = isDark ? const Color(0xFF040914) : const Color(0xFF0D1230);
+    final micGlow   = isDark ? const Color(0xFF42A5F5) : const Color(0xFF64B5F6);
+
     return ViewModelBuilder<RecordVoiceViewModel>.reactive(
       viewModelBuilder: () => RecordVoiceViewModel(),
       builder: (context, model, child) {
@@ -26,28 +32,71 @@ class VoiceScreen extends StatelessWidget {
             body: Container(
               width: double.infinity,
               height: double.infinity,
-              decoration: const BoxDecoration(
-                color: Color(0xFF040914),
+              decoration: BoxDecoration(
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 1.5,
-                  colors: [Color(0xFF0D1B3E), Color(0xFF040914)],
+                  colors: [bgCenter, bgOuter],
                 ),
               ),
               child: SafeArea(
                 child: Column(
                   children: [
                     const SizedBox(height: 20),
-                    if (model.isListening) _ListeningBadge(),
+
+                    // ── Theme toggle pill ──────────────────────────────────────
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 20),
+                        child: GestureDetector(
+                          onTap: () => context.read<AppThemeManager>().toggleTheme(),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isDark ? Icons.dark_mode : Icons.light_mode,
+                                  color: Colors.white70,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  isDark ? 'Dark' : 'Light',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    if (model.isListening) const _ListeningBadge(),
                     const Spacer(),
+
+                    // ── Mic ────────────────────────────────────────────────────
                     GestureDetector(
                       onTap: model.onMicTapped,
                       child: _SpensrMic(
                         isListening: model.isListening,
-                        volume: model.soundLevel,
+                        volume:      model.soundLevel,
+                        micGlow:     micGlow,
                       ),
                     ),
+
                     const SizedBox(height: 40),
+
+                    // ── Transcribed text ───────────────────────────────────────
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 40),
                       child: Text(
@@ -56,15 +105,18 @@ class VoiceScreen extends StatelessWidget {
                             : model.transcribedText,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          // Fixed: Using .withValues instead of .withOpacity
                           color: Colors.white.withValues(
-                              alpha: model.transcribedText.isEmpty ? 0.6 : 1.0),
+                            alpha: model.transcribedText.isEmpty ? 0.6 : 1.0,
+                          ),
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
+
                     const Spacer(),
+
+                    // ── Keyboard button ────────────────────────────────────────
                     Padding(
                       padding: const EdgeInsets.only(bottom: 50),
                       child: _CircleActionButton(
@@ -75,7 +127,8 @@ class VoiceScreen extends StatelessWidget {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (_) => const TransactionPage()),
+                                builder: (_) => const TransactionPage(),
+                              ),
                             );
                           }
                         },
@@ -92,37 +145,33 @@ class VoiceScreen extends StatelessWidget {
   }
 }
 
+// ── ViewModel ─────────────────────────────────────────────────────────────────
 class RecordVoiceViewModel extends BaseViewModel {
   final SpeechToText _speechToText = SpeechToText();
-  bool _isListening = false;
+  bool   _isListening    = false;
   String _transcribedText = '';
-  double _soundLevel = 0.0;
+  double _soundLevel     = 0.0;
 
-  bool get isListening => _isListening;
+  bool   get isListening     => _isListening;
   String get transcribedText => _transcribedText;
-  double get soundLevel => _soundLevel;
+  double get soundLevel      => _soundLevel;
 
-  RecordVoiceViewModel() {
-    _initSpeech();
-  }
+  RecordVoiceViewModel() { _initSpeech(); }
 
   Future<void> _initSpeech() async {
     await _speechToText.initialize(
-      // Fixed: Replaced print with debugPrint
-      onError: (val) => debugPrint('Speech Error: $val'),
+      onError:  (val)    => debugPrint('Speech Error: $val'),
       onStatus: (status) {
         if (status == 'done' || status == 'notListening') {
           _isListening = false;
-          _soundLevel = 0.0;
+          _soundLevel  = 0.0;
           notifyListeners();
         }
       },
     );
   }
 
-  Future<void> stopAndClose() async {
-    await _speechToText.stop();
-  }
+  Future<void> stopAndClose() async => _speechToText.stop();
 
   void onMicTapped() async {
     if (_isListening) {
@@ -132,24 +181,23 @@ class RecordVoiceViewModel extends BaseViewModel {
     } else {
       bool available = await _speechToText.initialize(
         onStatus: (status) => debugPrint('Status: $status'),
-        onError: (error) => debugPrint('Error: $error'),
+        onError:  (error)  => debugPrint('Error: $error'),
       );
 
       if (available) {
         _transcribedText = "";
-        _isListening = true;
+        _isListening     = true;
         notifyListeners();
 
         await _speechToText.listen(
           onResult: (result) {
-            // High accuracy handling
             _transcribedText = result.recognizedWords;
             notifyListeners();
           },
-          listenMode: ListenMode.dictation,
-          partialResults: true,
-          onDevice: false, // Required for better Nepali support via Cloud
-          localeId: "ne_NP", 
+          listenMode:         ListenMode.dictation,
+          partialResults:     true,
+          onDevice:           false,
+          localeId:           "ne_NP",
           onSoundLevelChange: (level) {
             _soundLevel = level;
             notifyListeners();
@@ -157,14 +205,20 @@ class RecordVoiceViewModel extends BaseViewModel {
         );
       }
     }
-  
   }
 }
 
+// ── Mic Widget ────────────────────────────────────────────────────────────────
 class _SpensrMic extends StatelessWidget {
-  final bool isListening;
+  final bool   isListening;
   final double volume;
-  const _SpensrMic({required this.isListening, required this.volume});
+  final Color  micGlow;
+
+  const _SpensrMic({
+    required this.isListening,
+    required this.volume,
+    required this.micGlow,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -175,27 +229,36 @@ class _SpensrMic extends StatelessWidget {
         Stack(
           alignment: Alignment.center,
           children: [
+            // Outer glow ring
             AnimatedContainer(
               duration: const Duration(milliseconds: 100),
-              width: 140 + sensitivity,
+              width:  140 + sensitivity,
               height: 140 + sensitivity,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF42A5F5).withValues(alpha: isListening ? 0.2 : 0.0),
+                color: micGlow.withValues(alpha: isListening ? 0.2 : 0.0),
               ),
             ),
+            // Mic button
             Container(
-              width: 100,
+              width:  100,
               height: 100,
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
                   colors: [Color(0xFF64D2FF), Color(0xFF007AFF)],
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x66007AFF),
+                    blurRadius: 24,
+                    spreadRadius: 4,
+                  ),
+                ],
               ),
               child: Icon(
                 isListening ? Icons.mic : Icons.mic_none,
-                size: 45,
+                size:  45,
                 color: Colors.white,
               ),
             ),
@@ -205,7 +268,7 @@ class _SpensrMic extends StatelessWidget {
         if (isListening)
           SizedBox(
             height: 50,
-            width: 280,
+            width:  280,
             child: CustomPaint(
               painter: _SiriWavePainter(amplitude: sensitivity),
             ),
@@ -215,6 +278,7 @@ class _SpensrMic extends StatelessWidget {
   }
 }
 
+// ── Wave Painter ──────────────────────────────────────────────────────────────
 class _SiriWavePainter extends CustomPainter {
   final double amplitude;
   _SiriWavePainter({required this.amplitude});
@@ -222,8 +286,8 @@ class _SiriWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5)
-      ..style = PaintingStyle.stroke
+      ..color      = Colors.white.withValues(alpha: 0.5)
+      ..style      = PaintingStyle.stroke
       ..strokeWidth = 2.0;
 
     final path = Path();
@@ -231,21 +295,23 @@ class _SiriWavePainter extends CustomPainter {
 
     for (double x = 0; x <= size.width; x++) {
       double normalizedX = x / size.width;
-      double tapering = math.sin(normalizedX * math.pi);
-      double y = midY + math.sin(x * 0.1) * (amplitude + 5) * tapering;
+      double tapering    = math.sin(normalizedX * math.pi);
+      double y           = midY + math.sin(x * 0.1) * (amplitude + 5) * tapering;
 
       if (x == 0) path.moveTo(x, y);
-      else path.lineTo(x, y);
+      else         path.lineTo(x, y);
     }
     canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant _SiriWavePainter oldDelegate) =>
-      oldDelegate.amplitude != amplitude;
+  bool shouldRepaint(covariant _SiriWavePainter old) => old.amplitude != amplitude;
 }
 
+// ── Listening Badge ───────────────────────────────────────────────────────────
 class _ListeningBadge extends StatelessWidget {
+  const _ListeningBadge();
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -253,22 +319,26 @@ class _ListeningBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white24),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.auto_awesome, color: Colors.white, size: 16),
           SizedBox(width: 8),
-          Text("Spensr is listening",
-              style: TextStyle(color: Colors.white, fontSize: 14)),
+          Text(
+            "Spensr is listening",
+            style: TextStyle(color: Colors.white, fontSize: 14),
+          ),
         ],
       ),
     );
   }
 }
 
+// ── Circle Action Button ──────────────────────────────────────────────────────
 class _CircleActionButton extends StatelessWidget {
-  final IconData icon;
+  final IconData    icon;
   final VoidCallback onPressed;
   const _CircleActionButton({required this.icon, required this.onPressed});
 
@@ -276,13 +346,21 @@ class _CircleActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onPressed,
+      borderRadius: BorderRadius.circular(30),
       child: Container(
-        width: 60,
+        width:  60,
         height: 60,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Colors.white.withValues(alpha: 0.1),
           border: Border.all(color: Colors.white24),
+          boxShadow: const [
+            BoxShadow(
+              color:      Color(0x33007AFF),
+              blurRadius: 16,
+              offset:     Offset(0, 4),
+            ),
+          ],
         ),
         child: Icon(icon, color: Colors.white),
       ),

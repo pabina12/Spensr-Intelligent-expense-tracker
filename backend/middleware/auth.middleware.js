@@ -1,7 +1,7 @@
 const jwt   = require("jsonwebtoken");
 const admin = require("firebase-admin");
 const User  = require("../models/user.js");
-console.log('🔴 MIDDLEWARE FILE LOADED AT:', new Date().toISOString());
+
 exports.protect = async (req, res, next) => {
   // ADD THIS:
   console.log('[AUTH] Incoming token email will resolve to:', 

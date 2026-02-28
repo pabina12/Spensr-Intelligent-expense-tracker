@@ -6,6 +6,7 @@ import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/services/token_service.dart';
+import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:provider/provider.dart';
 import 'dart:convert';
 
@@ -73,26 +74,16 @@ class _PremiumPageState extends State<PremiumPage> {
     },
   ];
 
-  // ── Get token ─────────────────────────────────────────────────────────────
-  // FIX: Always prefer the stored JWT (set by both email login AND Google login
-  // now that /api/auth/google returns an accessToken). Only fall back to a
-  // fresh Firebase ID token if no JWT is stored — this prevents the mismatch
-  // between Firebase's current user UID and the email stored in TokenService,
-  // which was the root cause of all 401 "next is not a function" errors.
   Future<String?> _getToken() async {
-    // 1. Prefer stored JWT — valid for email AND Google users after the server fix
     final jwt = await TokenService.getToken();
     if (jwt != null && jwt.isNotEmpty) {
       debugPrint('🔑 Using stored JWT');
       return jwt;
     }
-
-    // 2. Fall back to fresh Firebase ID token (Google users who haven't
-    //    re-logged since the server fix was deployed)
     final firebaseUser = FirebaseAuth.instance.currentUser;
     if (firebaseUser != null) {
       try {
-        final token = await firebaseUser.getIdToken(true); // force refresh
+        final token = await firebaseUser.getIdToken(true);
         if (token != null && token.isNotEmpty) {
           debugPrint('🔑 Using fresh Firebase token (JWT not found)');
           return token;
@@ -101,12 +92,9 @@ class _PremiumPageState extends State<PremiumPage> {
         debugPrint('⚠️ Firebase token error: $e');
       }
     }
-
-    // 3. Not logged in
     return null;
   }
 
-  // ── Login gate ────────────────────────────────────────────────────────────
   Future<bool> _checkLogin() async {
     final token = await _getToken();
     if (token == null) {
@@ -116,11 +104,9 @@ class _PremiumPageState extends State<PremiumPage> {
     return true;
   }
 
-  // ── Entry point when user taps a plan card ────────────────────────────────
   Future<void> _onPlanSelected(Map<String, dynamic> plan) async {
     final loggedIn = await _checkLogin();
     if (!loggedIn) return;
-
     if (plan['isFree'] == true) {
       await _activateTrial();
     } else {
@@ -128,17 +114,12 @@ class _PremiumPageState extends State<PremiumPage> {
     }
   }
 
-  // ── FREE TRIAL ────────────────────────────────────────────────────────────
   Future<void> _activateTrial() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
-
     try {
       final token = await _getToken();
       if (token == null) { _showLoginRequiredDialog(); return; }
-
-      debugPrint('🎁 Activating trial...');
-
       final response = await http.post(
         Uri.parse('$_baseUrl/payment/activate-trial'),
         headers: {
@@ -146,9 +127,7 @@ class _PremiumPageState extends State<PremiumPage> {
           'Authorization': 'Bearer $token',
         },
       ).timeout(const Duration(seconds: 15));
-
       if (!mounted) return;
-
       if (response.statusCode == 200) {
         await context.read<ProfileViewModel>().refreshAfterPurchase();
         _showSuccessDialog(
@@ -167,19 +146,12 @@ class _PremiumPageState extends State<PremiumPage> {
     }
   }
 
-  // ── PAID plan activation — called after eSewa SDK success ─────────────────
-  // FIX: Uses _getToken() which now correctly prefers the stored JWT,
-  // avoiding the Firebase UID / stored-email mismatch.
   Future<void> _activatePremium(String planLabel) async {
     if (!mounted) return;
     setState(() => _isLoading = true);
-
     try {
       final token = await _getToken();
       if (token == null) { _showLoginRequiredDialog(); return; }
-
-      debugPrint('🚀 Activating $planLabel on backend...');
-
       final response = await http.post(
         Uri.parse('$_baseUrl/transactions/activate-premium'),
         headers: {
@@ -188,11 +160,7 @@ class _PremiumPageState extends State<PremiumPage> {
         },
         body: jsonEncode({'plan': planLabel}),
       ).timeout(const Duration(seconds: 15));
-
       if (!mounted) return;
-
-      debugPrint('📡 Activation response ${response.statusCode}: ${response.body}');
-
       if (response.statusCode == 200) {
         await context.read<ProfileViewModel>().refreshAfterPurchase();
         _showSuccessDialog(
@@ -211,20 +179,22 @@ class _PremiumPageState extends State<PremiumPage> {
     }
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
   void _showSnackBar(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _showSuccessDialog({required String title, required String body}) {
+    final isDark = context.read<AppThemeManager>().isDark;
+    final bgColor = isDark ? const Color(0xFF161B30) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subColor  = isDark ? Colors.white70 : Colors.black54;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B30),
+        backgroundColor: bgColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -233,29 +203,23 @@ class _PremiumPageState extends State<PremiumPage> {
             const SizedBox(height: 20),
             Text(title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             Text(body,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70)),
+              style: TextStyle(color: subColor)),
             const SizedBox(height: 25),
             CustomGradientButton(
-  onPressed: () async {
-    // 1. Refresh the user's plan and expiry info from your backend
-    // This triggers the timer in your ProfileViewModel automatically
-    await context.read<ProfileViewModel>().loadUserData();
-
-    if (context.mounted) {
-      // 2. Close the Success Dialog
-      Navigator.pop(ctx); 
-      // 3. Go back from PremiumPage to the Profile/Account screen
-      Navigator.pop(context);
-    }
-  },
-  buttonLabel: 'Awesome!',
-  borderRadius: 20,
-),
+              onPressed: () async {
+                await context.read<ProfileViewModel>().loadUserData();
+                if (context.mounted) {
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
+                }
+              },
+              buttonLabel: 'Awesome!',
+              borderRadius: 20,
+            ),
           ],
         ),
       ),
@@ -263,27 +227,31 @@ class _PremiumPageState extends State<PremiumPage> {
   }
 
   void _showLoginRequiredDialog() {
+    final isDark = context.read<AppThemeManager>().isDark;
+    final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subColor  = isDark ? Colors.white70 : Colors.black54;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B30),
+        backgroundColor: bgColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Login Required', style: TextStyle(color: Colors.white)),
-        content: const Text(
+        title: Text('Login Required', style: TextStyle(color: textColor)),
+        content: Text(
           'Please log in to access premium plans.',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: subColor),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white38)),
+            child: Text('Cancel', style: TextStyle(color: isDark ? Colors.white38 : Colors.black38)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent),
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const LoginPage()));
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
             },
             child: const Text('Login', style: TextStyle(color: Colors.white)),
           ),
@@ -293,9 +261,14 @@ class _PremiumPageState extends State<PremiumPage> {
   }
 
   void _showActualPaymentSheet(Map<String, dynamic> plan) {
+    final isDark    = context.read<AppThemeManager>().isDark;
+    final sheetBG   = isDark ? const Color(0xFF161B30) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final divColor  = isDark ? Colors.white10 : Colors.black12;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF161B30),
+      backgroundColor: sheetBG,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
@@ -305,9 +278,10 @@ class _PremiumPageState extends State<PremiumPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Select Payment Method',
-              style: TextStyle(
-                color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Select Payment Method',
+              style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 20),
             ListTile(
               leading: Image.network(
@@ -316,8 +290,12 @@ class _PremiumPageState extends State<PremiumPage> {
                 errorBuilder: (_, __, ___) =>
                     const Icon(Icons.payment, color: Colors.green, size: 40),
               ),
-              title: const Text('eSewa', style: TextStyle(color: Colors.white)),
-              trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 16),
+              title: Text('eSewa', style: TextStyle(color: textColor)),
+              trailing: Icon(
+                Icons.arrow_forward_ios,
+                color: isDark ? Colors.white24 : Colors.black26,
+                size: 16,
+              ),
               onTap: () async {
                 Navigator.pop(sheetCtx);
                 if (!mounted) return;
@@ -338,23 +316,27 @@ class _PremiumPageState extends State<PremiumPage> {
                 }
               },
             ),
-            const Divider(color: Colors.white10),
+            Divider(color: divColor),
           ],
         ),
       ),
     );
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final isDark   = context.watch<AppThemeManager>().isDark;
+    final bgColor  = isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF0F4FF);
+    final titleColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subColor   = isDark ? Colors.white54 : Colors.black45;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0E1B),
+      backgroundColor: bgColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(Icons.arrow_back, color: titleColor),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -362,19 +344,26 @@ class _PremiumPageState extends State<PremiumPage> {
         children: [
           Column(
             children: [
-              const Text('Pricing Plans',
+              Text(
+                'Pricing Plans',
                 style: TextStyle(
-                  color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                  color: titleColor,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 4),
-              const Text('Flexible Plans for Everyone',
-                style: TextStyle(color: Colors.white54, fontSize: 14)),
+              Text(
+                'Flexible Plans for Everyone',
+                style: TextStyle(color: subColor, fontSize: 14),
+              ),
               const SizedBox(height: 16),
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
                   onPageChanged: (i) => setState(() => _currentPage = i),
                   itemCount: plans.length,
-                  itemBuilder: (_, i) => _buildPlanCard(plans[i], i == _currentPage),
+                  itemBuilder: (_, i) => _buildPlanCard(plans[i], i == _currentPage, isDark),
                 ),
               ),
               const SizedBox(height: 40),
@@ -383,16 +372,22 @@ class _PremiumPageState extends State<PremiumPage> {
           if (_isLoading)
             Container(
               color: Colors.black54,
-              child: const Center(
-                child: CircularProgressIndicator(color: Colors.cyan)),
+              child: const Center(child: CircularProgressIndicator(color: Colors.cyan)),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildPlanCard(Map<String, dynamic> plan, bool isSelected) {
-    final isFree = plan['isFree'] == true;
+  Widget _buildPlanCard(Map<String, dynamic> plan, bool isSelected, bool isDark) {
+    final isFree   = plan['isFree'] == true;
+    final cardBG   = isDark ? const Color(0xFF161B30) : Colors.white;
+    final border   = isSelected
+        ? Colors.blue.withOpacity(0.5)
+        : (isDark ? Colors.white10 : Colors.black12);
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subColor  = isDark ? Colors.white70 : Colors.black54;
+
     return AnimatedScale(
       scale: isSelected ? 1.0 : 0.9,
       duration: const Duration(milliseconds: 300),
@@ -400,10 +395,12 @@ class _PremiumPageState extends State<PremiumPage> {
         margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: const Color(0xFF161B30),
+          color: cardBG,
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(
-            color: isSelected ? Colors.blue.withOpacity(0.5) : Colors.white10),
+          border: Border.all(color: border),
+          boxShadow: isDark
+              ? []
+              : [const BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -411,9 +408,11 @@ class _PremiumPageState extends State<PremiumPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(plan['title'],
+                  Text(
+                    plan['title'],
                     style: const TextStyle(
-                      color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
+                      color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
                   if (isFree) ...[
                     const SizedBox(width: 8),
                     Container(
@@ -441,10 +440,13 @@ class _PremiumPageState extends State<PremiumPage> {
                     colors: plan['gradient'],
                   ),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: [BoxShadow(
-                    color: (plan['gradient'][0] as Color).withOpacity(0.3),
-                    blurRadius: 15, offset: const Offset(0, 8),
-                  )],
+                  boxShadow: [
+                    BoxShadow(
+                      color: (plan['gradient'][0] as Color).withOpacity(0.3),
+                      blurRadius: 15,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Column(children: [
                   Text(plan['displayLabel'],
@@ -457,8 +459,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 ]),
               ),
               const SizedBox(height: 20),
-              Text(plan['subText'],
-                style: const TextStyle(color: Colors.white70, fontSize: 14)),
+              Text(plan['subText'], style: TextStyle(color: subColor, fontSize: 14)),
               const SizedBox(height: 20),
               CustomGradientButton(
                 onPressed: () => _onPlanSelected(plan),
@@ -466,10 +467,10 @@ class _PremiumPageState extends State<PremiumPage> {
                 borderRadius: 25,
               ),
               const SizedBox(height: 24),
-              _buildFeature('Unlimited transaction tracking'),
-              _buildFeature('Smart budget insights'),
-              _buildFeature('Sync across devices'),
-              if (isFree) _buildFeature('No credit card required'),
+              _buildFeature('Unlimited transaction tracking', textColor),
+              _buildFeature('Smart budget insights',          textColor),
+              _buildFeature('Sync across devices',            textColor),
+              if (isFree) _buildFeature('No credit card required', textColor),
             ],
           ),
         ),
@@ -477,14 +478,13 @@ class _PremiumPageState extends State<PremiumPage> {
     );
   }
 
-  Widget _buildFeature(String text) {
+  Widget _buildFeature(String text, Color textColor) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(children: [
         const Icon(Icons.check_circle_outline, color: Colors.cyan, size: 18),
         const SizedBox(width: 12),
-        Expanded(child: Text(text,
-          style: const TextStyle(color: Colors.white, fontSize: 13))),
+        Expanded(child: Text(text, style: TextStyle(color: textColor, fontSize: 13))),
       ]),
     );
   }
