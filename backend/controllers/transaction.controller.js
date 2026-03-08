@@ -1,16 +1,16 @@
 const Transaction = require('../models/transaction.model.js');
 
 // 1. ADD TRANSACTION
+// 1. ADD TRANSACTION
 exports.addTransaction = async (req, res) => {
     try {
-        const { title, amount, category, isIncome, email } = req.body;
+        // ADD 'emoji' HERE 👇
+        const { title, amount, category, emoji, isIncome, email } = req.body;
 
-        // Verify data is arriving
         console.log("--- New Transaction Attempt ---");
-        console.log("Data:", { title, amount, category, isIncome, email });
+        console.log("Data received:", { title, amount, category, emoji, isIncome, email });
 
         if (!email) {
-            console.log("Error: No email provided in request body");
             return res.status(400).json({ message: "User email is required" });
         }
 
@@ -18,21 +18,19 @@ exports.addTransaction = async (req, res) => {
             title,
             amount,
             category,
+            emoji, // 👈 PASS THE EMOJI TO MONGOOSE
             isIncome,
             email 
         });
 
         const savedTransaction = await newTransaction.save();
-        console.log("Success: Transaction saved to DB");
         res.status(201).json(savedTransaction);
         
     } catch (error) {
-        // This log will tell you EXACTLY why MongoDB is saying '500'
         console.error("DATABASE SAVE ERROR:", error.message); 
         res.status(500).json({ message: "Database Error", details: error.message });
     }
 };
-
 // 2. GET TRANSACTIONS (Filtered by User)
 exports.getTransactions = async (req, res) => {
     try {

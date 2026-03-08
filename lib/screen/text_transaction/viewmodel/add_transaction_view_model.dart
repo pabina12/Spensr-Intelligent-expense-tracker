@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:stacked/stacked.dart';
 import 'package:http/http.dart' as http;
-import 'package:spensr/services/token_service.dart'; // Ensure this import is correct
+import 'package:spensr/services/token_service.dart';
 
 class Category {
   final int id;
@@ -45,6 +45,7 @@ class AddTransactionViewModel extends BaseViewModel {
   Future<void> fetchCategories() async {
     setBusy(true);
     try {
+      // Small delay for smooth UI transition
       await Future.delayed(const Duration(milliseconds: 300));
       _categories = [
         Category(id: 1, title: 'Food', emoji: '🍕'),
@@ -71,47 +72,49 @@ class AddTransactionViewModel extends BaseViewModel {
   Future<void> onSaveTransactionPressed() async {
     return runBusyFuture(_onSaveTransactionPressed());
   }
-
-  Future<void> _onSaveTransactionPressed() async {
+Future<void> _onSaveTransactionPressed() async {
     final title = transactionTitle.text.trim();
     final amountText = transactionAmount.text.trim();
     final amount = double.tryParse(amountText);
-
-    // 1. Retrieve the email of the currently logged-in user
     final String? userEmail = await TokenService.getUserEmail();
 
-    if (userEmail == null) {
-      debugPrint('Error: No active user session found.');
-      return;
-    }
+    if (userEmail == null || amount == null || amount <= 0) return;
 
-    if (amount == null || amount <= 0) {
-      debugPrint('Invalid amount: $amountText');
-      return;
+    // --- CRITICAL FIX START ---
+    // We look for the category by name, ignoring case and spaces.
+    String selectedEmoji = isIncome ? "💰" : "💸"; 
+    
+    try {
+      final matchedCategory = _categories.firstWhere(
+        (c) => c.title?.toLowerCase().trim() == _selectedCategory.toLowerCase().trim(),
+      );
+      // Explicitly pull the emoji from the matched category object
+      selectedEmoji = matchedCategory.emoji ?? (isIncome ? "💰" : "💸");
+      debugPrint('SUCCESS: Found emoji $selectedEmoji for category $_selectedCategory');
+    } catch (e) {
+      debugPrint('ERROR: No emoji found for "$_selectedCategory". Defaulting to money bag.');
     }
+    // --- CRITICAL FIX END ---
 
-    // 2. Attach 'email' to the body so the backend can link the transaction to this user
     final response = await http.post(
       Uri.parse('$_baseUrl/transactions'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
-        'email': userEmail, // THIS ENSURES PER-USER DATA
+        'email': userEmail,
         'title': title,
         'amount': amount,
-        'category': selectedCategory,
+        'category': _selectedCategory,
+        'emoji': selectedEmoji, // This NOW sends the correct emoji string
         'isIncome': isIncome,
         'createdAt': DateTime.now().toIso8601String(),
       }),
     );
-print("Response Body from Server: ${response.body}");
+
     if (response.statusCode == 201 || response.statusCode == 200) {
       transactionTitle.clear();
       transactionAmount.clear();
       _selectedCategory = "";
       notifyListeners();
-    } else {
-      debugPrint('Failed to add: ${response.statusCode}');
-      throw Exception('Failed to save transaction to backend');
     }
   }
 

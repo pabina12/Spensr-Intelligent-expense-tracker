@@ -37,6 +37,8 @@ dependencies:
 
   esewa_flutter_sdk:
     path: ./external_sdk/esewa_sdk/esewa_flutter_sdk
+  flutter_gemma: ^0.12.5
+  string_similarity: ^2.1.1
 
 dev_dependencies:
   flutter_test:

@@ -98,6 +98,7 @@ class TransactionService extends ChangeNotifier {
     required String title,
     required double amount,
     required String category,
+    required String emoji,
     required bool isIncome,
   }) async {
     // Determine the correct email (try TokenService first, fallback to Firebase)
@@ -115,6 +116,7 @@ class TransactionService extends ChangeNotifier {
       'title': title,
       'amount': amount,
       'category': category,
+      'emoji': emoji,
       'isIncome': isIncome,
       'createdAt': DateTime.now().toIso8601String(),
     });

@@ -1,42 +1,76 @@
-
+import 'dart:convert';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
 import 'package:spensr/common/ui/custom_text_button.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/category/components/select_emoij.dart';
-
 import 'package:spensr/screen/text_transaction/components/transaction_text_field.dart';
 import 'package:spensr/theme/app_colors.dart';
+import 'package:spensr/services/token_service.dart';
 import 'package:stacked/stacked.dart';
 
 class AddCategoryViewModel extends BaseViewModel {
-  TextEditingController titleController = TextEditingController();
-  TextEditingController emojiController = TextEditingController();
-  FocusNode titleFocusNode = FocusNode();
-  FocusNode emojiFocusNode = FocusNode();
+  final TextEditingController titleController = TextEditingController();
+  final TextEditingController emojiController = TextEditingController();
+  final FocusNode titleFocusNode = FocusNode();
+  final FocusNode emojiFocusNode = FocusNode();
+
+  // Your backend URL for the Spensr project
+  static const String _baseUrl = 'http://10.0.2.2:5000/api'; 
 
   bool _canAddCategory = false;
-
   bool get canAddCategory => _canAddCategory;
 
   void updateCanAddCategory() {
-    _canAddCategory = titleController.text.isNotEmpty && emojiController.text.isNotEmpty;
+    _canAddCategory = titleController.text.trim().isNotEmpty && 
+                      emojiController.text.trim().isNotEmpty;
     notifyListeners();
   }
 
-  Function()? get onCancelPressed => () {
-        print("Cancel pressed");
-      };
+  // --- Fixed Save Logic ---
+  Future<void> onSaveCategoryPressed(BuildContext context) async {
+    if (!canAddCategory) return;
 
-  Function()? get onSaveCategoryPressed => () {
-        print("Save pressed with title: ${titleController.text} and emoji: ${emojiController.text}");
-      };
+    setBusy(true);
+    try {
+      final String? userEmail = await TokenService.getUserEmail();
+      
+      // We send the specific emoji string from the emojiController
+      final response = await http.post(
+        Uri.parse('$_baseUrl/categories'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': userEmail,
+          'title': titleController.text.trim(),
+          'emoji': emojiController.text.trim(), 
+        }),
+      );
 
-  VoidCallback get onLoginPressed => () {
-        print("Login pressed");
-      };
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        if (context.mounted) Navigator.pop(context);
+      }
+    } catch (e) {
+      debugPrint("Error saving category: $e");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  void onCancelPressed(BuildContext context) {
+    Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    emojiController.dispose();
+    titleFocusNode.dispose();
+    emojiFocusNode.dispose();
+    super.dispose();
+  }
 }
 
 @RoutePage()
@@ -45,10 +79,11 @@ class AddNewCategories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ViewModelBuilder.reactive(
+    return ViewModelBuilder<AddCategoryViewModel>.reactive(
       viewModelBuilder: () => AddCategoryViewModel(),
       builder: (context, model, child) {
         return Material(
+          color: Colors.transparent,
           child: CustomKeyboardHide(
             child: Container(
               padding: EdgeInsets.only(
@@ -59,17 +94,18 @@ class AddNewCategories extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: AppColors.of(context).tileBG,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
               ),
               child: SingleChildScrollView(
                 padding: lPadding,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    // Handle Bar
                     Container(
                       height: 4,
                       width: widthFactor(context) * 0.15,
+                      margin: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: AppColors.of(context).secondaryGrey,
                         borderRadius: BorderRadius.circular(4),
@@ -100,58 +136,27 @@ class AddNewCategories extends StatelessWidget {
                       focusNode: model.emojiFocusNode,
                       onChanged: (_) => model.updateCanAddCategory(),
                     ),
-                    mHSpan,
-                    if (!UserDataService().isLoggedIn)
-                      Container(
-                        padding: mPadding,
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: AppColors.of(context).primaryText,
-                            width: 0.25,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
+                    xlHSpan,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        CustomOutlinedButton(
+                          disabledColor: AppColors.of(context).secondaryBG,
+                          borderRadius: 30,
+                          onPressed: () => model.onCancelPressed(context),
+                          buttonLabel: LocalizedStrings.cancel,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                "${LocalizedStrings.signInToSyncYourData}\n${LocalizedStrings.categoriesAreSavedLocally}",
-                              ),
-                            ),
-                            xsWSpan,
-                            CustomTextButton(
-                              onPressed: model.onLoginPressed,
-                              child: Text(LocalizedStrings.login),
-                            ),
-                          ],
+                        mWSpan,
+                        CustomGradientButton(
+                          disabledColor: AppColors.of(context).secondaryBG,
+                          borderRadius: 30,
+                          onPressed: model.canAddCategory
+                              ? () => model.onSaveCategoryPressed(context)
+                              : null,
+                          buttonLabel: LocalizedStrings.save,
+                          busy: model.isBusy,
                         ),
-                      ),
-                    mHSpan,
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          CustomOutlinedButton(
-                            disabledColor: AppColors.of(context).secondaryBG,
-                            borderRadius: 30,
-                            onPressed: model.onCancelPressed,
-                            buttonLabel: LocalizedStrings.cancel,
-                          ),
-                          mWSpan,
-                          CustomGradientButton(
-                            disabledColor: AppColors.of(context).secondaryBG,
-                            borderRadius: 30,
-                            onPressed:
-                                model.canAddCategory
-                                    ? model.onSaveCategoryPressed
-                                    : null,
-                            buttonLabel: LocalizedStrings.save,
-                            busy: model.isBusy,
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                     sHSpan,
                   ],
@@ -165,26 +170,15 @@ class AddNewCategories extends StatelessWidget {
   }
 }
 
-class UserDataService {
-  bool get isLoggedIn {
-    // Add actual login logic (e.g., Firebase or Shared Preferences)
-    return false; // Placeholder logic
-  }
-}
-
-double heightFactor(BuildContext context, {double factor = 1.0}) {
-  return MediaQuery.of(context).size.height * factor;
-}
-
-double widthFactor(BuildContext context) {
-  return MediaQuery.of(context).size.width;
-}
-
-const EdgeInsets lPadding = EdgeInsets.all(10.0);
+// Layout Helpers
+double heightFactor(BuildContext context, {double factor = 1.0}) => MediaQuery.of(context).size.height * factor;
+double widthFactor(BuildContext context) => MediaQuery.of(context).size.width;
+const EdgeInsets lPadding = EdgeInsets.all(20.0);
 const SizedBox xlHSpan = SizedBox(height: 20.0);
 const SizedBox lHSpan = SizedBox(height: 16.0);
-const SizedBox mHSpan = SizedBox(height: 12.0);
-const EdgeInsets mPadding = EdgeInsets.all(8.0);
-const SizedBox xsWSpan = SizedBox(width: 6.0);
 const SizedBox mWSpan = SizedBox(width: 10.0);
 const SizedBox sHSpan = SizedBox(height: 12.0);
+
+class UserDataService {
+  bool get isLoggedIn => false; 
+}

@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/services/token_service.dart';
 
+// --- Transaction Model ---
 class TransactionModel {
   final String? id;
   final String? title;
   final double? amount;
   final String? category;
+  final String? emoji;
   final bool? isIncome;
   final DateTime? createdAt;
 
@@ -16,6 +18,7 @@ class TransactionModel {
     this.title,
     this.amount,
     this.category,
+    this.emoji,
     this.isIncome,
     this.createdAt,
   });
@@ -26,43 +29,48 @@ class TransactionModel {
       if (json['createdAt'] is String) {
         parseCreatedAt = DateTime.tryParse(json['createdAt']);
       } else if (json['createdAt'] is int) {
-        // Handle timestamp from MongoDB (seconds to milliseconds)
         parseCreatedAt = DateTime.fromMillisecondsSinceEpoch(json['createdAt'] * 1000);
       } else if (json['createdAt'] is Map<String, dynamic>) {
-        // Handle MongoDB's $date object
         final dateMap = json['createdAt'] as Map<String, dynamic>;
         if (dateMap['\$date'] != null) {
-          final milliseconds = dateMap['\$date'] is String 
-              ? int.tryParse(dateMap['\$date']) 
+          final ms = dateMap['\$date'] is String
+              ? int.tryParse(dateMap['\$date'])
               : (dateMap['\$date'] as num?)?.toInt();
-          if (milliseconds != null) {
-            parseCreatedAt = DateTime.fromMillisecondsSinceEpoch(milliseconds);
-          }
+          if (ms != null) parseCreatedAt = DateTime.fromMillisecondsSinceEpoch(ms);
         }
       }
     }
-    
+
     return TransactionModel(
       id: json['_id'] as String? ?? json['id'] as String?,
       title: json['title'] as String?,
       amount: (json['amount'] as num?)?.toDouble(),
       category: json['category'] as String?,
+      emoji: json['emoji'] as String?,
       isIncome: json['isIncome'] as bool?,
       createdAt: parseCreatedAt,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'title': title,
+      'amount': amount,
+      'category': category,
+      'emoji': emoji,
+      'isIncome': isIncome,
+    };
+  }
 }
 
+// --- View Model ---
 class GetTransactionViewModel extends ChangeNotifier {
-  final List<String> days = ["S", "M", "T", "W", "T", "F", "S"];
+  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+final ApiService _apiService = ApiService();
+
+  final List<String> days = ["M", "T", "W", "T", "F", "S", "S"];
   final List<String> fullDayNames = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
+    "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
   ];
 
   List<TransactionModel> _transactions = [];
@@ -77,28 +85,28 @@ class GetTransactionViewModel extends ChangeNotifier {
   bool _isBusy = false;
   bool get isBusy => _isBusy;
 
+  void clearTransactions() {
+    _transactions.clear();
+    notifyListeners();
+  }
+
+  void setBusy(bool value) {
+    _isBusy = value;
+    notifyListeners();
+  }
+
   static DateTime _getStartOfWeek(DateTime date) {
-    // Ensure we're working with local time only (strip time component)
     final dateOnly = DateTime(date.year, date.month, date.day);
-    // Adjust so Monday is first day of week
-    final day = dateOnly.weekday;
+    final day = dateOnly.weekday; // Monday = 1
     return dateOnly.subtract(Duration(days: day - 1));
   }
 
-  void goToNextWeek() {
-    _currentWeekStart = _currentWeekStart.add(const Duration(days: 7));
-    selectedDayIndex = null;
-    getSyncedTransactions();
-  }
+  // --- Week Navigation ---
+  void goToNextWeek() => _updateWeek(_currentWeekStart.add(const Duration(days: 7)));
+  void goToPreviousWeek() => _updateWeek(_currentWeekStart.subtract(const Duration(days: 7)));
 
-  void goToPreviousWeek() {
-    _currentWeekStart = _currentWeekStart.subtract(const Duration(days: 7));
-    selectedDayIndex = null;
-    getSyncedTransactions();
-  }
-
-  void goToCurrentWeek() {
-    _currentWeekStart = _getStartOfWeek(DateTime.now());
+  void _updateWeek(DateTime newStart) {
+    _currentWeekStart = newStart;
     selectedDayIndex = null;
     getSyncedTransactions();
   }
@@ -108,163 +116,179 @@ class GetTransactionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get formattedWeekRange {
-    final start = currentWeekStart;
-    final end = currentWeekEnd;
-    final startMonthName = _monthName(start.month);
-    final endMonthName = _monthName(end.month);
-    
-    if (start.month == end.month) {
-      return "${start.day}-${end.day} $startMonthName, ${start.year}";
-    } else if (start.year == end.year) {
-      return "${start.day} $startMonthName - ${end.day} $endMonthName, ${start.year}";
-    } else {
-      return "${start.day} $startMonthName ${start.year} - ${end.day} $endMonthName ${end.year}";
+  // --- Data Fetching ---
+  Future<void> getSyncedTransactions() async {
+    setBusy(true);
+    try {
+      final String? userEmail = await TokenService.getUserEmail();
+      if (userEmail == null) {
+        _transactions = [];
+        return;
+      }
+
+      final response = await http.get(
+        Uri.parse('$_baseUrl/transactions?email=$userEmail'),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+      }
+    } catch (e) {
+      debugPrint('Sync Error: $e');
+    } finally {
+      setBusy(false);
     }
   }
 
-  String _monthName(int month) {
-    const months = [
-      '',
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return months[month];
+Future<ApiResponse> deleteTransaction(String id) async {
+  try {
+    final String? userEmail = await TokenService.getUserEmail();
+    final url = '$_baseUrl/transactions/$id?email=$userEmail';
+    
+    debugPrint("📡 DELETE REQUEST TO: $url"); // Check this in your terminal!
+
+    final response = await http.delete(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json'},
+    );
+
+    debugPrint("📥 SERVER RESPONSE: ${response.statusCode} - ${response.body}");
+
+    if (response.statusCode == 200) {
+      return ApiResponse(success: true);
+    } else {
+      return ApiResponse(success: false, message: 'Server error: ${response.statusCode}');
+    }
+  } catch (e) {
+    debugPrint("❌ NETWORK ERROR: $e");
+    return ApiResponse(success: false, message: e.toString());
+  }
+}
+  // --- Update (Edit) Transaction ---
+  Future<bool> updateTransaction(String transactionId, TransactionModel updatedTx) async {
+    setBusy(true);
+    try {
+      final String? userEmail = await TokenService.getUserEmail();
+      final response = await http.put(
+        Uri.parse('$_baseUrl/transactions/$transactionId?email=$userEmail'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode(updatedTx.toJson()),
+      );
+
+      if (response.statusCode == 200) {
+        // Find local index and update to avoid full reload if preferred
+        final index = _transactions.indexWhere((tx) => tx.id == transactionId);
+        if (index != -1) {
+          // You might want to merge the response body if it contains the updated object
+          await getSyncedTransactions(); 
+        }
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint("Error updating: $e");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // --- Calculations ---
+  List<TransactionModel> get filteredTransactionsForSelectedDay {
+    if (selectedDayIndex == null) return _transactions;
+    final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
+    return _transactions.where((tx) =>
+      tx.createdAt != null && _isSameDay(tx.createdAt!, selectedDate)
+    ).toList();
+  }
+
+  double get totalExpense => _sumTransactions(isIncome: false);
+  double get totalIncome => _sumTransactions(isIncome: true);
+
+  double _sumTransactions({required bool isIncome}) {
+    final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
+    return list
+        .where((tx) => (tx.isIncome ?? false) == isIncome)
+        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+  }
+
+  // Chart Logic
+  List<double> get expenseHeights => _calculateBarHeights(isIncome: false);
+  List<double> get incomeHeights => _calculateBarHeights(isIncome: true);
+
+  List<double> _calculateBarHeights({required bool isIncome}) {
+    final maxAmount = _maxTransactionAmountThisWeek;
+    return List.generate(7, (index) {
+      final date = _currentWeekStart.add(Duration(days: index));
+      double dayTotal = _transactions
+          .where((tx) => tx.createdAt != null && _isSameDay(tx.createdAt!, date) && (tx.isIncome ?? false) == isIncome)
+          .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+
+      return maxAmount > 0 ? (dayTotal / maxAmount) * 100.0 : 0;
+    });
   }
 
   double get _maxTransactionAmountThisWeek {
-    if (_transactions.isEmpty) return 1.0;
     double maxAmount = 0;
     for (int i = 0; i < 7; i++) {
       final date = _currentWeekStart.add(Duration(days: i));
-      double dayTotal = 0;
-      for (var tx in _transactions) {
-        if (tx.createdAt != null && _isSameDay(tx.createdAt!, date)) {
-          dayTotal += tx.amount ?? 0;
-        }
-      }
+      double dayTotal = _transactions
+          .where((tx) => tx.createdAt != null && _isSameDay(tx.createdAt!, date))
+          .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
       if (dayTotal > maxAmount) maxAmount = dayTotal;
     }
     return maxAmount > 0 ? maxAmount : 1.0;
   }
 
-  bool _isSameDay(DateTime date1, DateTime date2) {
-    return date1.year == date2.year &&
-           date1.month == date2.month &&
-           date1.day == date2.day;
+  bool _isSameDay(DateTime d1, DateTime d2) =>
+      d1.year == d2.year && d1.month == d2.month && d1.day == d2.day;
+
+  String get formattedWeekRange {
+    final start = currentWeekStart;
+    final end = currentWeekEnd;
+    return "${start.day} ${_monthName(start.month)} - ${end.day} ${_monthName(end.month)}, ${start.year}";
   }
 
-  List<double> get expenseHeights {
-    return List.generate(7, (index) {
-      final date = _currentWeekStart.add(Duration(days: index));
-      double dayExpenses = 0;
-      for (var tx in _transactions) {
-        if (tx.createdAt != null && 
-            _isSameDay(tx.createdAt!, date) &&
-            (tx.isIncome == false || tx.isIncome == null)) {
-          dayExpenses += tx.amount ?? 0;
-        }
-      }
-      const maxBarHeight = 100.0;
-      final maxAmount = _maxTransactionAmountThisWeek;
-      return maxAmount > 0 ? (dayExpenses / maxAmount) * maxBarHeight : 0;
-    });
+  String _monthName(int month) {
+    const m = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return m[month];
   }
 
-  List<double> get incomeHeights {
-    return List.generate(7, (index) {
-      final date = _currentWeekStart.add(Duration(days: index));
-      double dayIncome = 0;
-      for (var tx in _transactions) {
-        if (tx.createdAt != null && 
-            _isSameDay(tx.createdAt!, date) &&
-            tx.isIncome == true) {
-          dayIncome += tx.amount ?? 0;
-        }
-      }
-      const maxBarHeight = 100.0;
-      final maxAmount = _maxTransactionAmountThisWeek;
-      return maxAmount > 0 ? (dayIncome / maxAmount) * maxBarHeight : 0;
-    });
-  }
-
-  // 👇 UPDATE THIS BASE URL TO YOUR ACTUAL BACKEND
-  static const String _baseUrl = 'http://10.0.2.2:5000/api'; // For Android emulator
-  // static const String _baseUrl = 'http://localhost:5000/api'; // For iOS simulator (use proxy or ngrok)
-  // static const String _baseUrl = 'https://your-deployed-url.com/api'; // When deployed (e.g., Render, Railway)
-
-  Future<void> getSyncedTransactions() async {
-  _isBusy = true;
-  notifyListeners();
-
-  try {
-    // 1. Get the current user's email
-    final String? userEmail = await TokenService.getUserEmail();
-
-    if (userEmail == null) {
-      print('Error: User not logged in');
-      _transactions = [];
-      return;
-    }
-
-    // 2. Append the email to the URL as a query parameter
-    final response = await http.get(
-      Uri.parse('$_baseUrl/transactions?email=$userEmail'), 
-      headers: {'Content-Type': 'application/json'},
-    );
-    
-    if (response.statusCode == 200) {
-      final List<dynamic> data = json.decode(response.body);
-      _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
-      print('Success! Loaded ${_transactions.length} items for $userEmail');
-    }
-  } catch (e) {
-    print('Network Error: $e');
-  } finally {
-    _isBusy = false;
-    notifyListeners();
-  }
+  void initialize() => getSyncedTransactions();
 }
-  List<TransactionModel> get filteredTransactionsForSelectedDay {
-    if (selectedDayIndex == null) return _transactions;
-    final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
-    return _transactions.where((tx) {
-      return tx.createdAt != null && _isSameDay(tx.createdAt!, selectedDate);
-    }).toList();
-  }
 
-  double get totalExpense {
-    final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
-    return list.where((tx) => tx.isIncome == false || tx.isIncome == null)
-        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-  }
+class ApiResponse {
+  final bool success;
+  final String message;
 
-  double get totalIncome {
-    final list = selectedDayIndex == null ? _transactions : filteredTransactionsForSelectedDay;
-    return list.where((tx) => tx.isIncome == true)
-        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-  }
-
-  double get balance {
-    return totalIncome - totalExpense;
-  }
-
-  void initialize() {
-    getSyncedTransactions();
-  }
-  // Inside GetTransactionViewModel class
-void clearTransactions() {
-  _transactions = []; // Use the actual name of your list variable (e.g., _items)
-  notifyListeners(); // This tells the UI to refresh and show an empty screen
+  ApiResponse({required this.success, this.message = ''});
 }
+
+class ApiService {
+  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+
+  Future<ApiResponse> deleteTransaction(String id) async {
+    try {
+      final String? userEmail = await TokenService.getUserEmail();
+      
+      final response = await http.delete(
+        Uri.parse('$_baseUrl/transactions/$id?email=$userEmail'),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode == 200) {
+        return ApiResponse(success: true);
+      } else {
+        final errorData = json.decode(response.body);
+        return ApiResponse(
+          success: false, 
+          message: errorData['message'] ?? 'Failed to delete'
+        );
+      }
+    } catch (e) {
+      return ApiResponse(success: false, message: e.toString());
+    }
+  }
 }

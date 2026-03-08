@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 
@@ -15,19 +16,58 @@ class _TransactionReportViewState extends State<TransactionReportView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String selectedFilter = "All";
+  String timeRange = "Weekly"; // Default timeframe
+  DateTime startDate = DateTime.now().subtract(const Duration(days: 7));
+  DateTime endDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<GetTransactionViewModel>(context, listen: false).getSyncedTransactions();
+    });
+  }
+
+  // Logic to update dates based on Daily/Weekly/Monthly selection
+  void _updateTimeRange(String range) {
+    setState(() {
+      timeRange = range;
+      endDate = DateTime.now();
+      if (range == "Daily") {
+        startDate = DateTime.now();
+      } else if (range == "Weekly") {
+        startDate = DateTime.now().subtract(const Duration(days: 7));
+      } else if (range == "Monthly") {
+        startDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
+      }
+    });
   }
 
   Color _getCategoryColor(String category) {
-    switch (category.toLowerCase()) {
+    switch (category.toLowerCase().trim()) {
       case 'education': return const Color(0xFF43A047);
       case 'food':      return const Color(0xFF1E88E5);
       case 'work':      return const Color(0xFF5E35B1);
+      case 'shopping':  return const Color(0xFFE91E63);
+      case 'health':    return const Color(0xFFF44336);
+      case 'transport': return Colors.orangeAccent;
       default:          return const Color(0xFFFB8C00);
+    }
+  }
+
+  Future<void> _selectDate(BuildContext context, bool isStartDate) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: isStartDate ? startDate : endDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStartDate) startDate = picked; else endDate = picked;
+        timeRange = "Custom"; // Switching to custom if user picks manually
+      });
     }
   }
 
@@ -39,29 +79,36 @@ class _TransactionReportViewState extends State<TransactionReportView>
     final headerColor   = isDark ? Colors.white           : const Color(0xFF1A1D23);
     final subColor      = isDark ? Colors.white60         : Colors.black45;
     final cardColor     = isDark ? const Color(0xFF131C32): Colors.white;
-    final filterUnselBG = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05);
+    final filterUnselBG = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
     final filterUnselText = isDark ? Colors.white38 : Colors.black38;
-    final tabDivider    = isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1);
-    final emptyColor    = isDark ? Colors.white24 : Colors.black26;
-    final monthlyBG     = isDark ? Colors.white   : const Color(0xFF6366F1);
-    final monthlyText   = isDark ? Colors.black   : Colors.white;
+    final tabDivider    = isDark ? Colors.white12 : Colors.black12;
 
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
         child: Consumer<GetTransactionViewModel>(
           builder: (context, viewModel, child) {
-            Map<String, double> categoryData = {};
-            double totalExpense = 0;
+            final filteredList = viewModel.transactions.where((t) {
+              final tDate = DateTime(t.createdAt!.year, t.createdAt!.month, t.createdAt!.day);
+              final sDate = DateTime(startDate.year, startDate.month, startDate.day);
+              final eDate = DateTime(endDate.year, endDate.month, endDate.day);
 
-            for (var t in viewModel.transactions) {
-              final amount   = t.amount   ?? 0.0;
-              final isIncome = t.isIncome ?? false;
-              if (!isIncome) {
-                totalExpense += amount;
-                String cat = t.category ?? 'Other';
-                categoryData[cat] = (categoryData[cat] ?? 0.0) + amount;
-              }
+              final matchesDate = tDate.isAtSameMomentAs(sDate) || 
+                                  tDate.isAtSameMomentAs(eDate) ||
+                                  (tDate.isAfter(sDate) && tDate.isBefore(eDate));
+              
+              if (!matchesDate) return false;
+              if (selectedFilter == "All") return true;
+              return (selectedFilter == "Income" ? (t.isIncome ?? false) : !(t.isIncome ?? false));
+            }).toList();
+
+            Map<String, double> categoryData = {};
+            double totalInTab = 0;
+            for (var t in filteredList) {
+              double amount = t.amount ?? 0.0;
+              totalInTab += amount;
+              String cat = (t.category ?? 'Other').trim();
+              categoryData[cat] = (categoryData[cat] ?? 0.0) + amount;
             }
 
             return Padding(
@@ -70,51 +117,31 @@ class _TransactionReportViewState extends State<TransactionReportView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 10),
-
-                  // ── Header ─────────────────────────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Transaction',
-                        style: TextStyle(
-                          color: headerColor,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      _buildMonthlyButton(monthlyBG, monthlyText),
+                      Text('Report', style: TextStyle(color: headerColor, fontSize: 24, fontWeight: FontWeight.bold)),
+                      _buildTimeToggle(isDark), // Top right timeframe selector
                     ],
                   ),
-
                   const SizedBox(height: 15),
                   _buildTypeFilters(filterUnselBG, filterUnselText),
                   const SizedBox(height: 20),
-
-                  Text(
-                    'select an interval',
-                    style: TextStyle(color: subColor, fontSize: 13),
-                  ),
+                  Text('Custom Range', style: TextStyle(color: subColor, fontSize: 13, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
                   _buildDatePickerRow(cardColor, headerColor, subColor),
                   const SizedBox(height: 20),
-
-                  // ── TabBar ─────────────────────────────────────────────────
+                  
                   Container(
                     height: 45,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: tabDivider, width: 1),
-                      ),
-                    ),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: tabDivider))),
                     child: TabBar(
                       controller: _tabController,
                       indicatorColor: const Color(0xFF00D1FF),
-                      indicatorWeight: 3,
-                      dividerColor: Colors.transparent,
                       labelColor: headerColor,
                       unselectedLabelColor: subColor,
-                      tabs: const [Tab(text: 'Spendings'), Tab(text: 'Categories')],
+                      dividerColor: Colors.transparent,
+                      tabs: const [Tab(text: 'Transactions'), Tab(text: 'Visuals')],
                     ),
                   ),
 
@@ -122,8 +149,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
                     child: TabBarView(
                       controller: _tabController,
                       children: [
-                        _buildSpendingList(viewModel, headerColor, subColor, emptyColor),
-                        _buildCategoryChart(categoryData, totalExpense, headerColor, subColor),
+                        _buildSpendingList(filteredList, headerColor, subColor),
+                        _buildCategoryChart(categoryData, totalInTab, headerColor, subColor),
                       ],
                     ),
                   ),
@@ -136,62 +163,67 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
-  // ── Spending List ───────────────────────────────────────────────────────────
-  Widget _buildSpendingList(
-    GetTransactionViewModel viewModel,
-    Color textColor,
-    Color subColor,
-    Color emptyColor,
-  ) {
-    if (viewModel.transactions.isEmpty) {
-      return Center(
-        child: Text("No transactions", style: TextStyle(color: emptyColor)),
-      );
-    }
+  // The Top Right Time Range Selector (Daily, Weekly, Monthly)
+  Widget _buildTimeToggle(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: ["Daily", "Weekly", "Monthly"].map((range) {
+          bool isSelected = timeRange == range;
+          return GestureDetector(
+            onTap: () => _updateTimeRange(range),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                range,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : (isDark ? Colors.white38 : Colors.black38),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 
+  Widget _buildSpendingList(List<dynamic> list, Color textColor, Color subColor) {
+    if (list.isEmpty) return Center(child: Text("No records found", style: TextStyle(color: subColor)));
     return ListView.builder(
       padding: const EdgeInsets.only(top: 15),
-      itemCount: viewModel.transactions.length,
+      itemCount: list.length,
       itemBuilder: (context, index) {
-        final t        = viewModel.transactions[index];
+        final t = list[index];
         final isIncome = t.isIncome ?? false;
-        final color    = _getCategoryColor(t.category ?? "");
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 15),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: textColor.withValues(alpha: 0.03), borderRadius: BorderRadius.circular(12)),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.school, color: Colors.white, size: 20),
-              ),
+              _getCategoryEmoji(t.category ?? "General", _getCategoryColor(t.category ?? "General")),
               const SizedBox(width: 15),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      t.category ?? "General",
-                      style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      t.title ?? "",
-                      style: TextStyle(color: subColor, fontSize: 11),
-                    ),
+                    Text(t.title ?? "Untitled", style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                    Text(DateFormat('MMM dd, hh:mm a').format(t.createdAt ?? DateTime.now()), style: TextStyle(color: subColor, fontSize: 11)),
                   ],
                 ),
               ),
-              Text(
-                "${isIncome ? '+' : '-'}\$${(t.amount ?? 0.0).toStringAsFixed(2)}",
-                style: TextStyle(
-                  color: isIncome ? Colors.greenAccent : Colors.redAccent,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text("${isIncome ? '+' : '-'}\$${(t.amount ?? 0.0).toStringAsFixed(2)}", 
+                style: TextStyle(color: isIncome ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.bold)),
             ],
           ),
         );
@@ -199,79 +231,26 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
-  // ── Category Chart ──────────────────────────────────────────────────────────
-  Widget _buildCategoryChart(
-    Map<String, double> data,
-    double total,
-    Color textColor,
-    Color subColor,
-  ) {
-    return Row(
+  Widget _buildCategoryChart(Map<String, double> data, double total, Color textColor, Color subColor) {
+    if (data.isEmpty) return Center(child: Text("No data to visualize", style: TextStyle(color: subColor)));
+    return Column(
       children: [
-        Expanded(
-          flex: 4,
-          child: ListView(
-            padding: const EdgeInsets.only(top: 20),
-            children: data.entries.map((e) {
-              double percent = total == 0 ? 0 : (e.value / total) * 100;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: _getCategoryColor(e.key),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "${e.key} Fees",
-                          style: TextStyle(color: subColor, fontSize: 11),
-                        ),
-                        Text(
-                          "${percent.toStringAsFixed(2)}%",
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        Expanded(
-          flex: 4,
-          child: PieChart(
-            PieChartData(
-              centerSpaceRadius: 40,
-              sectionsSpace: 0,
-              sections: data.entries.map((e) {
-                return PieChartSectionData(
-                  color: _getCategoryColor(e.key),
-                  value: e.value,
-                  radius: 20,
-                  showTitle: false,
-                );
-              }).toList(),
-            ),
-          ),
-        ),
+        const SizedBox(height: 20),
+        SizedBox(height: 180, child: PieChart(PieChartData(sectionsSpace: 4, centerSpaceRadius: 40, sections: data.entries.map((e) => PieChartSectionData(color: _getCategoryColor(e.key), value: e.value, radius: 20, showTitle: false)).toList()))),
+        const SizedBox(height: 20),
+        Expanded(child: ListView(children: data.entries.map((e) => _ReportCategoryRow(label: e.key, amount: "\$${e.value.toStringAsFixed(2)}", percent: "${(e.value / total * 100).toStringAsFixed(1)}%", color: _getCategoryColor(e.key), textColor: textColor)).toList())),
       ],
     );
   }
 
-  // ── Type Filters ────────────────────────────────────────────────────────────
+  Widget _getCategoryEmoji(String name, Color color) {
+    String emoji = "💰";
+    if (name.toLowerCase().contains('food')) emoji = "🍕";
+    else if (name.toLowerCase().contains('transport')) emoji = "🚗";
+    else if (name.toLowerCase().contains('shopping')) emoji = "🛍️";
+    return Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: Text(emoji, style: const TextStyle(fontSize: 20)));
+  }
+
   Widget _buildTypeFilters(Color unselBG, Color unselText) {
     return Row(
       children: ["All", "Expense", "Income"].map((type) {
@@ -280,102 +259,61 @@ class _TransactionReportViewState extends State<TransactionReportView>
           onTap: () => setState(() => selectedFilter = type),
           child: Container(
             margin: const EdgeInsets.only(right: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? const Color(0xFF1E88E5).withValues(alpha: 0.2)
-                  : unselBG,
-              borderRadius: BorderRadius.circular(20),
-              border: isSelected
-                  ? Border.all(color: const Color(0xFF1E88E5))
-                  : null,
-            ),
-            child: Text(
-              type,
-              style: TextStyle(
-                color: isSelected ? Colors.blueAccent : unselText,
-                fontSize: 12,
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(color: isSelected ? const Color(0xFF6366F1) : unselBG, borderRadius: BorderRadius.circular(20)),
+            child: Text(type, style: TextStyle(color: isSelected ? Colors.white : unselText, fontSize: 12, fontWeight: FontWeight.bold)),
           ),
         );
       }).toList(),
     );
   }
 
-  // ── Date Picker Row ─────────────────────────────────────────────────────────
   Widget _buildDatePickerRow(Color cardColor, Color textColor, Color subColor) {
+    final df = DateFormat('dd MMM, yyyy');
     return Row(
       children: [
-        _buildDateBox("Start Date", "18 Jun, 2025", cardColor, textColor, subColor),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Text("-", style: TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold)),
-        ),
-        _buildDateBox("End Date", "13 Jun, 2025", cardColor, textColor, subColor),
+        _buildDateBox("FROM", df.format(startDate), cardColor, textColor, subColor, () => _selectDate(context, true)),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Icon(Icons.arrow_forward, size: 14, color: Colors.blueAccent)),
+        _buildDateBox("TO", df.format(endDate), cardColor, textColor, subColor, () => _selectDate(context, false)),
       ],
     );
   }
 
-  Widget _buildDateBox(
-    String label,
-    String date,
-    Color cardColor,
-    Color textColor,
-    Color subColor,
-  ) {
+  Widget _buildDateBox(String label, String date, Color cardColor, Color textColor, Color subColor, VoidCallback onTap) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: cardColor == Colors.white
-              ? [const BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))]
-              : [],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(color: subColor, fontSize: 9)),
-            const SizedBox(height: 5),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  date,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Icon(Icons.calendar_month, color: subColor, size: 14),
-              ],
-            ),
-          ],
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: cardColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: subColor.withValues(alpha: 0.1))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: subColor, fontSize: 9, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(date, style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold)),
+          ]),
         ),
       ),
     );
   }
+}
 
-  // ── Monthly Button ──────────────────────────────────────────────────────────
-  Widget _buildMonthlyButton(Color bgColor, Color textColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Text(
-            'Monthly',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textColor),
-          ),
-          Icon(Icons.keyboard_arrow_down, size: 16, color: textColor),
-        ],
-      ),
+class _ReportCategoryRow extends StatelessWidget {
+  final String label, amount, percent;
+  final Color color, textColor;
+  const _ReportCategoryRow({required this.label, required this.amount, required this.percent, required this.color, required this.textColor});
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 13)),
+        const Spacer(),
+        Text(amount, style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+        const SizedBox(width: 10),
+        Text(percent, style: const TextStyle(color: Colors.blueAccent, fontSize: 12, fontWeight: FontWeight.w600)),
+      ]),
     );
   }
 }

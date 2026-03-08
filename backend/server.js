@@ -59,6 +59,7 @@ const startServer = async () => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);
       console.log(`📱 Android Emulator: http://10.0.2.2:${PORT}/api`);
+      console.log(`📱 Physical Device: http://172.25.0.36:${PORT}/api`);
     });
   } catch (error) {
     console.error('❌ Startup Failed:', error.message);
