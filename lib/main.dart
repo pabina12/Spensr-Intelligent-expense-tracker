@@ -77,35 +77,42 @@ Future<void> main() async {
 class SpensrApp extends StatelessWidget {
   const SpensrApp({super.key});
 
-  // Helper function to simulate a splash delay
-  Future<User?> _getInitialUser() async {
-    // Wait for 3 seconds to show off your splash screen
-    await Future.delayed(const Duration(seconds: 3));
-    return FirebaseAuth.instance.currentUser;
-  }
+  // main.dart
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: context.watch<AppThemeManager>().theme,
-      // Change from StreamBuilder to FutureBuilder to force the delay
-      home: FutureBuilder<User?>(
-        future: _getInitialUser(),
-        builder: (context, snapshot) {
-          // While the 3 seconds are ticking, show Splash
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SplashView();
-          }
+Future<bool> _isUserLoggedIn() async {
+  // 1. Show splash for 3 seconds
+  await Future.delayed(const Duration(seconds: 3));
+  
+  // 2. Check for your MongoDB JWT
+  final token = await TokenService.getToken();
+  
+  // 3. Check for Firebase User (for Google users)
+  final firebaseUser = FirebaseAuth.instance.currentUser;
 
-          // After 3 seconds, decide where to go
-          if (snapshot.hasData) {
-            return const BottomNavigationScreen();
-          }
-
-          return const GetStartedView();
-        },
-      ),
-    );
-  }
+  // Return true if either session exists
+  return (token != null && token.isNotEmpty) || firebaseUser != null;
 }
+
+// In SpensrApp Widget:
+@override
+Widget build(BuildContext context) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: context.watch<AppThemeManager>().theme,
+    home: FutureBuilder<bool>(
+      future: _isUserLoggedIn(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SplashView();
+        }
+
+        // If true, we have a session (JWT or Firebase)
+        if (snapshot.data == true) {
+          return const BottomNavigationScreen();
+        }
+
+        return const GetStartedView();
+      },
+    ),
+  );
+}}

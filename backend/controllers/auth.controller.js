@@ -89,8 +89,10 @@ exports.signup = async (req, res) => {
     await Otp.deleteMany({ email, purpose: "verify" });
     await Otp.create({ email, otpHash, purpose: "verify", expiresAt });
 
+    
     try {
-      await sendOtpEmail(email, otp);
+      // Pass 'signup' so the professional mailer uses the correct template
+      await sendOtpEmail(email, otp, "signup");
     } catch (mailError) {
       console.error("[SIGNUP] Mail failed, rolling back:", mailError);
       if (newUser) await User.deleteOne({ _id: newUser._id });
@@ -99,6 +101,7 @@ exports.signup = async (req, res) => {
         message: "Failed to send OTP. Please check your email and try again.",
       });
     }
+
 
     return res.status(201).json({
       message: "Signup successful. Please check your email for the OTP.",
@@ -287,53 +290,45 @@ exports.verifyOtp = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
-
-// ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────
-
+// --- FORGOT PASSWORD ---
 exports.forgotPassword = async (req, res) => {
+  console.log("📥 [RECV] Forgot Password request for:", req.body.email);
   try {
-    const parsed = forgotSchema.parse(req.body);
-    const email  = normalizeEmail(parsed.email);
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ message: "Email is required" });
 
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    if (!user) {
+      return res.status(404).json({ message: "No user found with this email" });
+    }
 
-    const otp       = makeOtp();
-    const otpHash   = await bcrypt.hash(otp, 10);
-    const expiresAt = new Date(Date.now() + 1 * 60 * 60 * 1000);
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash = await bcrypt.hash(otp, 10); // MUST HASH FOR BCRYPT
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
     await Otp.deleteMany({ email, purpose: "reset" });
     await Otp.create({ email, otpHash, purpose: "reset", expiresAt });
 
-    try {
-      await sendOtpEmail(email, otp);
-    } catch (mailError) {
-      console.error("[FORGOT] Mail failed:", mailError);
-      return res.status(500).json({ message: "Failed to send reset email" });
-    }
-
-    return res.json({ message: "Reset OTP sent to your email." });
-  } catch (e) {
-    if (e.errors) return zodError(res, e);
-    console.error("[FORGOT ERROR]", e);
+    await sendOtpEmail(email, otp, "reset");
+    
+    return res.status(200).json({ status: 200, message: "Reset OTP sent to email" });
+  } catch (error) {
+    console.error("🔥 Forgot Password Error:", error);
     return res.status(500).json({ message: "Server error" });
   }
 };
 
-// ─── RESET PASSWORD ───────────────────────────────────────────────────────────
-
+// --- RESET PASSWORD ---
 exports.resetPassword = async (req, res) => {
   try {
     const parsed = resetPasswordSchema.parse(req.body);
-    const email  = normalizeEmail(parsed.email);
-    const otp    = String(parsed.otp).trim();
+    const email = normalizeEmail(parsed.email);
+    const otp = String(parsed.otp).trim();
 
     const otpDoc = await Otp.findOne({ email, purpose: "reset" }).sort({ _id: -1 });
 
-    if (!otpDoc)
-      return res.status(400).json({ message: "OTP not found" });
-
-    if (otpDoc.expiresAt.getTime() < Date.now()) {
+    if (!otpDoc) return res.status(400).json({ message: "OTP not found" });
+    if (otpDoc.expiresAt < new Date()) {
       await Otp.deleteMany({ email, purpose: "reset" });
       return res.status(400).json({ message: "OTP expired" });
     }
@@ -345,15 +340,29 @@ exports.resetPassword = async (req, res) => {
     await User.updateOne({ email }, { $set: { passwordHash } });
     await Otp.deleteMany({ email, purpose: "reset" });
 
-    return res.json({ message: "Password updated successfully" });
+    // Auto-login logic
+    const updatedUser = await User.findOne({ email });
+    const accessToken = signToken(updatedUser._id.toString());
+
+    return res.json({ 
+      status: "success",
+      message: "Password updated successfully",
+      data: {
+        accessToken,
+        user: {
+          id: updatedUser._id,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          profileImage: updatedUser.profileImage || "https://i.pravatar.cc/150",
+          ...buildPlanInfo(updatedUser),
+        },
+      },      
+    });
   } catch (e) {
     if (e.errors) return zodError(res, e);
-    console.error("[RESET ERROR]", e);
     return res.status(500).json({ message: "Server error" });
   }
 };
-
-
 
 // ─── CHECK OTP STATUS (debug only — remove before production) ────────────────
 

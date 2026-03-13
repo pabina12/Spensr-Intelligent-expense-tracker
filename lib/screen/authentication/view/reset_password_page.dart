@@ -1,9 +1,17 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/theme/app_colors.dart';
-@RoutePage()
+import 'package:spensr/services/auth_service.dart';
+
 class ResetPasswordPage extends StatefulWidget {
-  const ResetPasswordPage({super.key});
+  final String email;
+  final String otp;
+
+  const ResetPasswordPage({
+    super.key,
+    required this.email,
+    required this.otp,
+  });
 
   @override
   State<ResetPasswordPage> createState() => _ResetPasswordPageState();
@@ -12,9 +20,101 @@ class ResetPasswordPage extends StatefulWidget {
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
   bool showPass = false;
   bool showConfirm = false;
+  bool isLoading = false;
 
   final passController = TextEditingController();
   final confirmController = TextEditingController();
+  final AuthService _authService = AuthService();
+
+  @override
+  void dispose() {
+    passController.dispose();
+    confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleReset() async {
+    final password = passController.text.trim();
+    final confirm = confirmController.text.trim();
+
+    if (password.isEmpty || confirm.isEmpty) {
+      _showSnackBar("Please fill in all fields");
+      return;
+    }
+    if (password != confirm) {
+      _showSnackBar("Passwords do not match");
+      return;
+    }
+    if (password.length < 6) {
+      _showSnackBar("Password must be at least 6 characters");
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      final response = await _authService.resetPassword(
+        email: widget.email,
+        otp: widget.otp,
+        newPassword: password,
+      );
+
+      // Debug: see exactly what your backend returns
+      debugPrint("Reset response: $response");
+
+      final status = response['status'];
+
+      if (status == 200 || status == 201) {
+        if (!mounted) return;
+        _showSuccessDialog();
+      } else {
+        final msg = response['data']['message'] ?? "Reset failed";
+        _showSnackBar(msg);
+      }
+    } catch (e) {
+      debugPrint("Reset error: $e");
+      _showSnackBar("Connection error: ${e.toString()}");
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+    );
+  }
+
+  void _showSuccessDialog() {
+    final colors = AppColors.of(context);
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.containerBG,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text("Success", style: TextStyle(color: colors.primaryText)),
+        content: Text(
+          "Your password has been updated. You can now log in with your new credentials.",
+          style: TextStyle(color: colors.primaryGrey),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop(); // close dialog
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                (route) => false,
+              );
+            },
+            child: Text("Go to Login", style: TextStyle(color: colors.primary)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,10 +135,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                     children: [
                       Center(child: _circleIcon(colors, Icons.security)),
                       const SizedBox(height: 14),
-
                       Center(
                         child: Text(
-                          "Reset Your password",
+                          "Reset Your Password",
                           style: TextStyle(
                             color: colors.primaryText,
                             fontSize: 20,
@@ -46,7 +145,6 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 8),
                       Center(
                         child: Text(
@@ -55,27 +153,24 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                           style: TextStyle(color: colors.primaryGrey),
                         ),
                       ),
-
                       const SizedBox(height: 22),
                       Text("New Password", style: TextStyle(color: colors.primaryText)),
                       const SizedBox(height: 6),
                       _passwordField(colors, passController, showPass, () {
                         setState(() => showPass = !showPass);
                       }),
-
                       const SizedBox(height: 16),
-                      Text("Confirm Password",
-                          style: TextStyle(color: colors.primaryText)),
+                      Text("Confirm Password", style: TextStyle(color: colors.primaryText)),
                       const SizedBox(height: 6),
                       _passwordField(colors, confirmController, showConfirm, () {
                         setState(() => showConfirm = !showConfirm);
                       }),
-
                       const SizedBox(height: 26),
-                      _primaryButton(colors, "Confirm", () {
-  Navigator.popUntil(context, (route) => route.isFirst);
-})
-
+                      _primaryButton(
+                        colors,
+                        isLoading ? "Updating..." : "Confirm",
+                        _handleReset,
+                      ),
                     ],
                   ),
                 ),
@@ -87,7 +182,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     );
   }
 
-  // ------------------------- COMPONENTS -------------------------
+  // ───────────────────── UI COMPONENTS ─────────────────────
 
   Widget _header(AppColors colors, String title) {
     return Container(
@@ -113,7 +208,10 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           const Text(
             "Spensr",
             style: TextStyle(
-                color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+              color: Colors.white,
+              fontSize: 28,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 4),
           Text(title, style: const TextStyle(color: Colors.white70)),
@@ -148,8 +246,12 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     );
   }
 
-  Widget _passwordField(AppColors colors, TextEditingController controller,
-      bool visible, VoidCallback toggle) {
+  Widget _passwordField(
+    AppColors colors,
+    TextEditingController controller,
+    bool visible,
+    VoidCallback toggle,
+  ) {
     return TextField(
       controller: controller,
       obscureText: !visible,
@@ -176,20 +278,32 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   Widget _primaryButton(AppColors colors, String text, VoidCallback onTap) {
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [colors.primary, colors.premiumPurple],
+      onTap: isLoading ? null : onTap,
+      child: Opacity(
+        opacity: isLoading ? 0.6 : 1.0,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [colors.primary, colors.premiumPurple],
+            ),
+            borderRadius: BorderRadius.circular(12),
           ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Center(
-          child: Text(
-            text,
-            style: const TextStyle(color: Colors.white, fontSize: 16),
+          child: Center(
+            child: isLoading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text(
+                    text,
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                  ),
           ),
         ),
       ),

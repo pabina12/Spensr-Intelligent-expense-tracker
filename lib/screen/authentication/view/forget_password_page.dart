@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/authentication/view/verification_code_page.dart';
 @RoutePage()
@@ -72,13 +73,58 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
                     const SizedBox(height: 20),
 
-                   _primaryButton(colors, "Send Code", () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => const VerificationCodePage()),
-  );
-})
+                   _primaryButton(colors, "Send Code", () async {
+  final email = emailController.text.trim();
+  
+  if (email.isNotEmpty) {
+    // 1. Show a loading indicator
+    showDialog(
+      context: context,
+      barrierDismissible: true, // Corrected this parameter
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
 
+    try {
+      // 2. Actually call the backend
+      final authService = AuthService();
+      final response = await authService.forgotPassword(email);
+
+      // 3. Remove loading indicator
+      if (mounted) Navigator.pop(context);
+
+      if (response['status'] == 200) {
+        // 4. Success! Move to the next page
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VerificationCodePage(email: email),
+            ),
+          );
+        }
+      } else {
+        // 5. Handle Error from backend
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(response['data']['message'] ?? "Failed to send code")),
+          );
+        }
+      }
+    } catch (e) {
+      // Handle network errors
+      if (mounted) {
+        Navigator.pop(context); // Close loader if still open
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Network error: Check your server connection")),
+        );
+      }
+    }
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Please enter your email")),
+    );
+  }
+})
                   ],
                 ),
               ),
