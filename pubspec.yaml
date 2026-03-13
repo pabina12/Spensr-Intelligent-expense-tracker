@@ -27,7 +27,7 @@ dependencies:
   intl: ^0.19.0
   dio: ^5.1.0
   flutter_svg: ^2.2.3
-  shared_preferences: ^2.5.4
+  shared_preferences: ^2.3.0
   http: ^1.6.0
   google_sign_in: ^7.2.0
   cloud_firestore: ^6.1.2
@@ -50,6 +50,10 @@ dev_dependencies:
   collection: ^1.15.0
   flutter_launcher_icons: ^0.14.4
 
+# ── Dependency Overrides (fixes SharedPreferencesPlugin build error) ──────────
+dependency_overrides:
+  shared_preferences_android: 2.2.4
+
 flutter:
   uses-material-design: true
   assets:
@@ -65,10 +69,8 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   adaptive_icon_foreground: "assets/icons/logo.png"
   adaptive_icon_background: "#07132E"
-  # ✅ This generates launcher_icon_round automatically
   adaptive_icon_round: "assets/icons/logo.png"
 
- 
   # ── Web (optional) ────────────────────────────────────────────────────────
   web:
     generate: true

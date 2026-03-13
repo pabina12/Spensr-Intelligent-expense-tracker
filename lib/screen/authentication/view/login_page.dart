@@ -222,7 +222,6 @@ class _LoginViewState extends State<LoginPage> {
     );
   }
 
-  // --- Login Handler ---
 Future<void> _handleLogin() async {
   if (!_formKey.currentState!.validate()) return;
 
@@ -238,87 +237,64 @@ Future<void> _handleLogin() async {
     final dynamic responseData = res["data"];
 
     switch (statusCode) {
-      // Inside _handleLogin switch (statusCode)
-case 200:
-case 201:
-  if (responseData != null && responseData["data"] != null) {
-    final token = responseData["data"]["accessToken"];
-    final userEmail = emailController.text.trim();
-    final password = passwordController.text.trim(); // Get password for Firebase
+      case 200:
+      case 201:
+        if (responseData != null && responseData["data"] != null) {
+          final token = responseData["data"]["accessToken"];
+          final userEmail = emailController.text.trim();
+          final password = passwordController.text.trim();
 
-    // 1. Save local session data
-    await TokenService.save(token);
-    await TokenService.saveUserEmail(userEmail);
+          // 1. Save local MongoDB session
+          await TokenService.save(token);
+          await TokenService.saveUserEmail(userEmail);
 
-    // 2. CRITICAL: Sign into Firebase so StreamBuilder detects the user
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: userEmail,
-        password: password,
-      );
-    } catch (firebaseError) {
-      debugPrint("Firebase Auth Sync Error: $firebaseError");
-      // Note: If your backend and Firebase aren't synced, 
-      // you may need to handle user creation here.
-    }
+          // 2. Attempt Firebase Sync (Non-blocking)
+          try {
+            await FirebaseAuth.instance.signInWithEmailAndPassword(
+              email: userEmail,
+              password: password,
+            );
+          } catch (firebaseError) {
+            // We log this but DON'T stop the user, because MongoDB login was successful
+            debugPrint("Firebase Sync Failed (Expected if not mirrored): $firebaseError");
+          }
 
-    if (mounted) {
-      // 3. Fetch profile (Populates the "Hey, User" name)
-      await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-      
-      // 4. Navigate
-      _navigateAfterSuccess(userEmail);
+          if (mounted) {
+            // 3. Fetch profile
+            await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+            
+            // 4. Navigate and clear stack to prevent back-navigation to login
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+              (route) => false,
+            );
 
-      // 5. Sync FCM (Non-blocking)
-      GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
-        debugPrint("Non-critical FCM Sync error: $e");
-      });
-    }
-  } else {
+            // 5. Sync FCM
+            GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) => debugPrint(e));
+          }
+        } else {
           _error("Server error: Missing session data.");
         }
         break;
 
       case 401:
-        _error("Incorrect password. Please try again.");
-        passwordController.clear(); 
+        _error("Incorrect password.");
+        passwordController.clear();
         break;
-
       case 404:
-        _error("No account found with this email.");
+        _error("No account found.");
         break;
-
-      case 429:
-        _error("Too many attempts. Please wait a moment.");
-        break;
-
-      case 500:
-        _error("Server error. Please try again later.");
-        break;
-
       default:
-        // Use the message from your backend if it exists
-        String backendMsg = responseData is Map ? (responseData["message"] ?? "") : "";
-        _error(backendMsg.isNotEmpty ? backendMsg : "Login failed ($statusCode)");
+        _error("Login failed ($statusCode)");
     }
   } catch (e) {
     debugPrint("Login Exception: $e");
-    if (e.toString().contains("SocketException")) {
-      _error("No internet connection.");
-    } else {
-      _error("Something went wrong. Please try again.");
-    }
+    _error("Something went wrong.");
   } finally {
     if (mounted) setState(() => loading = false);
   }
 }
-  void _navigateAfterSuccess(String email) {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context, email);
-    } else {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const BottomNavigationScreen()));
-    }
-  }
 
   void _error(String msg) {
     if (!mounted) return;
