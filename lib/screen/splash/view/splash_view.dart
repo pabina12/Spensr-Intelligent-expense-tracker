@@ -75,7 +75,6 @@ class _SplashViewState extends State<SplashView>
     final isDark = context.watch<AppThemeManager>().isDark;
 
     // Background: deep navy in dark, soft indigo-tinted white in light
-    final bgColor      = isDark ? const Color(0xFF07132E) : const Color(0xFFF0F4FF);
     final titleColor   = isDark ? Colors.white            : const Color(0xFF1A1D23);
     final subColor     = isDark ? Colors.white70          : Colors.black54;
     final taglineColor = isDark ? Colors.white60          : Colors.black38;

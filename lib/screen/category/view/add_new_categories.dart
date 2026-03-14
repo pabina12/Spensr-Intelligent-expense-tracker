@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
-import 'package:spensr/common/ui/custom_text_button.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/category/components/select_emoij.dart';
 import 'package:spensr/screen/text_transaction/components/transaction_text_field.dart';
@@ -18,7 +17,7 @@ class AddCategoryViewModel extends BaseViewModel {
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode emojiFocusNode = FocusNode();
 
-  // Your backend URL for the Spensr project
+  // 10.0.2.2 is correct for Emulator
   static const String _baseUrl = 'http://10.0.2.2:5000/api'; 
 
   bool _canAddCategory = false;
@@ -30,7 +29,6 @@ class AddCategoryViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  // --- Fixed Save Logic ---
   Future<void> onSaveCategoryPressed(BuildContext context) async {
     if (!canAddCategory) return;
 
@@ -38,7 +36,6 @@ class AddCategoryViewModel extends BaseViewModel {
     try {
       final String? userEmail = await TokenService.getUserEmail();
       
-      // We send the specific emoji string from the emojiController
       final response = await http.post(
         Uri.parse('$_baseUrl/categories'),
         headers: {'Content-Type': 'application/json'},
@@ -49,11 +46,20 @@ class AddCategoryViewModel extends BaseViewModel {
         }),
       );
 
+      // Check the terminal for this output!
+      debugPrint("Add Category Status: ${response.statusCode}");
+      debugPrint("Add Category Body: ${response.body}");
+
       if (response.statusCode == 201 || response.statusCode == 200) {
-        if (context.mounted) Navigator.pop(context);
+        if (context.mounted) {
+          // Returning 'true' tells the previous screen to refresh
+          Navigator.pop(context, true); 
+        }
+      } else {
+        debugPrint("Backend rejected the save: ${response.body}");
       }
     } catch (e) {
-      debugPrint("Error saving category: $e");
+      debugPrint("Network Error: $e");
     } finally {
       setBusy(false);
     }
@@ -72,7 +78,6 @@ class AddCategoryViewModel extends BaseViewModel {
     super.dispose();
   }
 }
-
 @RoutePage()
 class AddNewCategories extends StatelessWidget {
   const AddNewCategories({super.key});

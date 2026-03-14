@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spensr/screen/category/view/add_new_categories.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
@@ -431,7 +432,6 @@ class TransactionPage extends StatelessWidget {
   }
 }
 
-// ── Summary Card ──────────────────────────────────────────────────────────────
 class _SummaryCard extends StatelessWidget {
   final String label;
   final String amount;
@@ -473,7 +473,6 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-// ── Add Transaction Sheet ─────────────────────────────────────────────────────
 class _AddTransactionSheet extends StatelessWidget {
   final AddTransactionViewModel addViewModel;
   final GetTransactionViewModel getViewModel;
@@ -487,7 +486,9 @@ class _AddTransactionSheet extends StatelessWidget {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Container(
-        decoration: BoxDecoration(color: colors.backgroundColor, borderRadius: const BorderRadius.vertical(top: Radius.circular(32))),
+        decoration: BoxDecoration(
+            color: colors.backgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32))),
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SafeArea(
           top: false,
@@ -498,13 +499,28 @@ class _AddTransactionSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(child: Container(width: 48, height: 5, decoration: BoxDecoration(color: colors.disabledText.withOpacity(0.2), borderRadius: BorderRadius.circular(10)))),
+                  Center(
+                      child: Container(
+                          width: 48,
+                          height: 5,
+                          decoration: BoxDecoration(
+                              color: colors.disabledText.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(10)))),
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('New Transaction', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: colors.primaryText)),
-                      CircleAvatar(backgroundColor: colors.containerBG, child: IconButton(icon: Icon(Icons.close_rounded, color: colors.primaryText, size: 20), onPressed: () => Navigator.pop(context))),
+                      Text('New Transaction',
+                          style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: colors.primaryText)),
+                      CircleAvatar(
+                          backgroundColor: colors.containerBG,
+                          child: IconButton(
+                              icon: Icon(Icons.close_rounded,
+                                  color: colors.primaryText, size: 20),
+                              onPressed: () => Navigator.pop(context))),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -515,8 +531,16 @@ class _AddTransactionSheet extends StatelessWidget {
                       controller: addViewModel.transactionTitle,
                       focusNode: addViewModel.titleFocusNode,
                       textCapitalization: TextCapitalization.sentences,
-                      style: TextStyle(color: colors.primaryText, fontSize: 17, fontWeight: FontWeight.w600),
-                      decoration: InputDecoration(hintText: 'Dinner, Rent...', hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.4)), border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                      style: TextStyle(
+                          color: colors.primaryText,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600),
+                      decoration: InputDecoration(
+                          hintText: 'Dinner, Rent...',
+                          hintStyle: TextStyle(
+                              color: colors.disabledText.withOpacity(0.4)),
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -527,11 +551,21 @@ class _AddTransactionSheet extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(color: colors.backgroundColor, borderRadius: BorderRadius.circular(14)),
+                          decoration: BoxDecoration(
+                              color: colors.backgroundColor,
+                              borderRadius: BorderRadius.circular(14)),
                           child: Row(
                             children: [
-                              _ToggleButton(label: 'Exp', isSelected: !addViewModel.isIncome, colors: colors, onTap: () => addViewModel.onSignChange(false)),
-                              _ToggleButton(label: 'Inc', isSelected: addViewModel.isIncome, colors: colors, onTap: () => addViewModel.onSignChange(true)),
+                              _ToggleButton(
+                                  label: 'Exp',
+                                  isSelected: !addViewModel.isIncome,
+                                  colors: colors,
+                                  onTap: () => addViewModel.onSignChange(false)),
+                              _ToggleButton(
+                                  label: 'Inc',
+                                  isSelected: addViewModel.isIncome,
+                                  colors: colors,
+                                  onTap: () => addViewModel.onSignChange(true)),
                             ],
                           ),
                         ),
@@ -540,44 +574,55 @@ class _AddTransactionSheet extends StatelessWidget {
                           child: TextField(
                             controller: addViewModel.transactionAmount,
                             focusNode: addViewModel.amountFocusNode,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             textAlign: TextAlign.end,
-                            style: TextStyle(color: addViewModel.isIncome ? Colors.greenAccent.shade700 : Colors.redAccent, fontSize: 28, fontWeight: FontWeight.w900),
-                            decoration: InputDecoration(hintText: '0.00', hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.2)), border: InputBorder.none, prefixText: '\$ ', prefixStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                            style: TextStyle(
+                                color: addViewModel.isIncome
+                                    ? Colors.greenAccent.shade700
+                                    : Colors.redAccent,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900),
+                            decoration: InputDecoration(
+                                hintText: '0.00',
+                                hintStyle: TextStyle(
+                                    color: colors.disabledText.withOpacity(0.2)),
+                                border: InputBorder.none,
+                                prefixText: '\$ ',
+                                prefixStyle: const TextStyle(
+                                    fontSize: 22, fontWeight: FontWeight.w900)),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text('CATEGORY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: colors.disabledText, letterSpacing: 1.2)),
+                  const SizedBox(height: 20),
+                  Text('CATEGORY',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: colors.disabledText,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.0)),
                   const SizedBox(height: 12),
                   addViewModel.isBusy
-                      ? Center(child: CircularProgressIndicator(color: colors.primary))
+                      ? Center(
+                          child: CircularProgressIndicator(color: colors.primary))
                       : SizedBox(
                           height: 50,
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
-                            itemCount: addViewModel.categories.length,
+                            itemCount: addViewModel.categories.length + 1,
                             itemBuilder: (context, index) {
-                              final category = addViewModel.categories[index];
-                              final isSelected = addViewModel.selectedCategory == category.title;
-                              return GestureDetector(
-                                onTap: () => addViewModel.selectCategory(category.title ?? ''),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 250),
-                                  margin: const EdgeInsets.only(right: 12),
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  decoration: BoxDecoration(color: isSelected ? colors.primary : colors.containerBG, borderRadius: BorderRadius.circular(16)),
-                                  child: Row(
-                                    children: [
-                                      Text(category.emoji ?? '📁', style: const TextStyle(fontSize: 18)),
-                                      const SizedBox(width: 8),
-                                      Text(category.title ?? '', style: TextStyle(fontSize: 14, color: isSelected ? Colors.white : colors.primaryText, fontWeight: FontWeight.w700)),
-                                    ],
-                                  ),
-                                ),
-                              );
+                              if (index == 0) {
+                                return _buildAddButton(context, colors);
+                              }
+
+                              final category = addViewModel.categories[index - 1];
+                              final isSelected =
+                                  addViewModel.selectedCategory == category.title;
+
+                              return _buildCategoryChip(
+                                  context, category, isSelected, colors);
                             },
                           ),
                         ),
@@ -586,15 +631,23 @@ class _AddTransactionSheet extends StatelessWidget {
                     width: double.infinity,
                     height: 60,
                     child: ElevatedButton(
-                      onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
+                      onPressed: addViewModel.canAddTransaction &&
+                              !addViewModel.isBusy
                           ? () async {
                               await addViewModel.onSaveTransactionPressed();
                               Navigator.pop(context);
                               await getViewModel.getSyncedTransactions();
                             }
                           : null,
-                      style: ElevatedButton.styleFrom(backgroundColor: colors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-                      child: const Text('Confirm Transaction', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20))),
+                      child: const Text('Confirm Transaction',
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white)),
                     ),
                   ),
                 ],
@@ -605,8 +658,93 @@ class _AddTransactionSheet extends StatelessWidget {
       ),
     );
   }
-}
 
+  // --- Missing Helper Methods Added Below ---
+
+  Widget _buildAddButton(BuildContext context, AppColors colors) {
+    return GestureDetector(
+      onTap: () async {
+        final result = await showModalBottomSheet<bool>(
+          context: context,
+          builder: (context) => const AddNewCategories(),
+        );
+        if (result == true) {
+          await addViewModel.fetchCategories();
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: colors.containerBG,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: colors.primary.withOpacity(0.5)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.add_rounded, color: colors.primary, size: 20),
+            const SizedBox(width: 4),
+            Text("Add",
+                style: TextStyle(
+                    color: colors.primary, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip(BuildContext context, dynamic category,
+      bool isSelected, AppColors colors) {
+    return GestureDetector(
+      onTap: () => addViewModel.selectCategory(category.title ?? ''),
+      onLongPress: () async {
+        bool? confirm = await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            backgroundColor: colors.backgroundColor,
+            title: Text("Delete ${category.title}?",
+                style: TextStyle(color: colors.primaryText)),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text("No")),
+              TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text("Yes", style: TextStyle(color: Colors.red))),
+            ],
+          ),
+        );
+
+        if (confirm == true) {
+          await addViewModel.deleteCategory(category.id.toString());
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: isSelected ? colors.primary : colors.containerBG,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Text(category.emoji ?? '📁', style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 8),
+            Text(
+              category.title ?? '',
+              style: TextStyle(
+                fontSize: 14,
+                color: isSelected ? Colors.white : colors.primaryText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 class _InputCard extends StatelessWidget {
   final AppColors colors;
   final String label;

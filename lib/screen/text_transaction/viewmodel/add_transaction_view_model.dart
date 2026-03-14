@@ -5,17 +5,27 @@ import 'package:http/http.dart' as http;
 import 'package:spensr/services/token_service.dart';
 
 class Category {
-  final int id;
-  final String? title;
-  final String? emoji;
+  final String id; 
+  final String title;
+  final String emoji;
+  final bool isCustom;
 
   Category({
     required this.id,
-    this.title,
-    this.emoji,
+    required this.title,
+    required this.emoji,
+    required this.isCustom,
   });
-}
 
+  factory Category.fromJson(Map<String, dynamic> json) {
+    return Category(
+      id: json['_id'] ?? '', 
+      title: json['title'] ?? 'Other',
+      emoji: json['emoji'] ?? '📁',
+      isCustom: json['isCustom'] ?? false,
+    );
+  }
+}
 class AddTransactionViewModel extends BaseViewModel {
   static const String _baseUrl = 'http://10.0.2.2:5000/api';
 
@@ -41,38 +51,34 @@ class AddTransactionViewModel extends BaseViewModel {
       transactionTitle.text.isNotEmpty &&
       transactionAmount.text.isNotEmpty &&
       selectedCategory.isNotEmpty;
+Future<void> fetchCategories() async {
+  setBusy(true);
+  try {
+    final String? userEmail = await TokenService.getUserEmail();
+    // Use .trim() to prevent hidden whitespace issues
+    final cleanEmail = userEmail?.trim() ?? "";
+    
+    final response = await http.get(
+      Uri.parse('$_baseUrl/categories?email=$cleanEmail'),
+    );
 
-  Future<void> fetchCategories() async {
-    setBusy(true);
-    try {
-      // Small delay for smooth UI transition
-      await Future.delayed(const Duration(milliseconds: 300));
-      _categories = [
-        Category(id: 1, title: 'Food', emoji: '🍕'),
-        Category(id: 2, title: 'Transport', emoji: '🚗'),
-        Category(id: 3, title: 'Shopping', emoji: '🛍️'),
-        Category(id: 4, title: 'Entertainment', emoji: '🎬'),
-        Category(id: 5, title: 'Education', emoji: '📚'),
-        Category(id: 6, title: 'Healthcare', emoji: '🏥'),
-        Category(id: 7, title: 'Salary', emoji: '💰'),
-        Category(id: 8, title: 'Investment', emoji: '📈'),
-        Category(id: 9, title: 'Rent', emoji: '🏠'),
-        Category(id: 10, title: 'Utilities', emoji: '💡'),
-        Category(id: 11, title: 'Travel', emoji: '✈️'),
-        Category(id: 12, title: 'Other', emoji: '📁'),
-      ];
-      _categories.sort((a, b) => a.id.compareTo(b.id));
-    } catch (e) {
-      debugPrint('Error fetching categories: $e');
-      _categories = [Category(id: 1, title: 'Other', emoji: '📁')];
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      _categories = data.map((item) => Category.fromJson(item)).toList();
+      debugPrint('DEBUG: Found ${_categories.length} categories for $cleanEmail');
     }
+  } catch (e) {
+    debugPrint('Error: $e');
+  } finally {
     setBusy(false);
+    notifyListeners();
   }
-
+}
   Future<void> onSaveTransactionPressed() async {
     return runBusyFuture(_onSaveTransactionPressed());
   }
-Future<void> _onSaveTransactionPressed() async {
+
+  Future<void> _onSaveTransactionPressed() async {
     final title = transactionTitle.text.trim();
     final amountText = transactionAmount.text.trim();
     final amount = double.tryParse(amountText);
@@ -80,21 +86,14 @@ Future<void> _onSaveTransactionPressed() async {
 
     if (userEmail == null || amount == null || amount <= 0) return;
 
-    // --- CRITICAL FIX START ---
-    // We look for the category by name, ignoring case and spaces.
+    // Use the logic we refined to find the correct emoji
     String selectedEmoji = isIncome ? "💰" : "💸"; 
-    
     try {
       final matchedCategory = _categories.firstWhere(
         (c) => c.title?.toLowerCase().trim() == _selectedCategory.toLowerCase().trim(),
       );
-      // Explicitly pull the emoji from the matched category object
-      selectedEmoji = matchedCategory.emoji ?? (isIncome ? "💰" : "💸");
-      debugPrint('SUCCESS: Found emoji $selectedEmoji for category $_selectedCategory');
-    } catch (e) {
-      debugPrint('ERROR: No emoji found for "$_selectedCategory". Defaulting to money bag.');
-    }
-    // --- CRITICAL FIX END ---
+      selectedEmoji = matchedCategory.emoji ?? selectedEmoji;
+    } catch (_) {}
 
     final response = await http.post(
       Uri.parse('$_baseUrl/transactions'),
@@ -104,7 +103,7 @@ Future<void> _onSaveTransactionPressed() async {
         'title': title,
         'amount': amount,
         'category': _selectedCategory,
-        'emoji': selectedEmoji, // This NOW sends the correct emoji string
+        'emoji': selectedEmoji,
         'isIncome': isIncome,
         'createdAt': DateTime.now().toIso8601String(),
       }),
@@ -131,4 +130,21 @@ Future<void> _onSaveTransactionPressed() async {
     transactionAmount.dispose();
     super.dispose();
   }
+  // Inside AddTransactionViewModel
+
+Future<void> deleteCategory(String id) async {
+  final String? userEmail = await TokenService.getUserEmail();
+  try {
+    final response = await http.delete(
+      Uri.parse('$_baseUrl/categories/$id?email=$userEmail'),
+    );
+
+    if (response.statusCode == 200) {
+      // Refresh the list after deleting
+      await fetchCategories();
+    }
+  } catch (e) {
+    debugPrint('Delete Error: $e');
+  }
+}
 }

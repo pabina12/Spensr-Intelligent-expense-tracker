@@ -1,64 +1,108 @@
-// import 'package:auto_route/auto_route.dart';
-// import 'package:flutter/material.dart';
-// import 'package:stacked/stacked.dart';
+import 'package:flutter/material.dart';
+import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
+import 'package:stacked/stacked.dart';
+import 'package:spensr/theme/app_colors.dart';
+import 'package:spensr/common/ui/custom_keyboard_hide.dart';
+// Ensure these paths match your project structure
+// import 'package:spensr/viewmodels/add_transaction_viewmodel.dart'; 
 
-// @RoutePage()
-// class ShowCategoriesScreen extends StatelessWidget {
-//   const ShowCategoriesScreen({super.key});
+class ShowCategoriesScreen extends StatelessWidget {
+  const ShowCategoriesScreen({super.key});
 
-//   @override
-//   Widget build(BuildContext context) {
-//     return ViewModelBuilder.reactive(
-//       viewModelBuilder: () => AddCategoryViewModel(),
-//       onViewModelReady: (model) => model.fetchCategories(),
-//       builder: (context, model, child) {
-//         return CustomKeyboardHide(
-//           child: Padding(
-//             padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-//             child: Container(
-//               width: double.infinity,
-//               decoration: BoxDecoration(borderRadius: const BorderRadius.only(topLeft: Radius.circular(30), topRight: Radius.circular(30)), color: AppColors.of(context).tileBG),
-//               child: Padding(
-//                 padding: const EdgeInsets.symmetric(horizontal: 30),
-//                 child: SingleChildScrollView(
-//                   child: Column(
-//                     children: [
-//                       mHSpan,
-//                       Container(height: 4, width: widthFactor(context) * 0.15, decoration: BoxDecoration(color: AppColors.of(context).secondaryGrey, borderRadius: BorderRadius.circular(4))),
-//                       lHSpan,
-//                       CustomSearchBar(onSubmitted: (_) {
-//                         FocusScope.of(context).unfocus();
-//                       }),
-//                       xlHSpan,
-//                       Container(
-//                         height: heightFactor(context) * 0.4,
-//                         child: GridView.count(
-//                           crossAxisCount: 3,
-//                           childAspectRatio: 0.9,
-//                           children: model.categories.map((category) {
-//                             return Column(
-//                               children: [
-//                                 Container(
-//                                   height: 70,
-//                                   width: 70,
-//                                   decoration: BoxDecoration(color: AppColors.of(context).secondaryBG, shape: BoxShape.circle),
-//                                   child: Center(child: Text(category.emoji ?? '', textScaler: TextScaler.linear(2))),
-//                                 ),
-//                                 sHSpan,
-//                                 Text(category.title ?? '', style: TextStyle(fontSize: 15, color: AppColors.of(context).primaryText, fontWeight: FontWeight.w500)),
-//                               ],
-//                             );
-//                           }).toList(),
-//                         ),
-//                       ),
-//                     ],
-//                   ),
-//                 ),
-//               ),
-//             ),
-//           ),
-//         );
-//       },
-//     );
-//   }
-// }
+  @override
+  Widget build(BuildContext context) {
+    // Using AddTransactionViewModel since it contains fetchCategories()
+    return ViewModelBuilder<AddTransactionViewModel>.reactive(
+      viewModelBuilder: () => AddTransactionViewModel(),
+      onViewModelReady: (model) => model.fetchCategories(),
+      builder: (context, model, child) {
+        return CustomKeyboardHide(
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+              left: 30,
+              right: 30,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+              color: AppColors.of(context).tileBG,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 12),
+                  // Handle Bar
+                  Container(
+                    height: 4,
+                    width: 60,
+                    decoration: BoxDecoration(
+                      color: AppColors.of(context).secondaryGrey,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  
+                  if (model.isBusy)
+                    const Center(child: CircularProgressIndicator())
+                  else
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        childAspectRatio: 0.9,
+                        mainAxisSpacing: 10,
+                      ),
+                      itemCount: model.categories.length,
+                      itemBuilder: (context, index) {
+                        final category = model.categories[index];
+                        return GestureDetector(
+                          onTap: () {
+                            model.selectCategory(category.title ?? "");
+                            Navigator.pop(context);
+                          },
+                          child: Column(
+                            children: [
+                              Container(
+                                height: 60,
+                                width: 60,
+                                decoration: BoxDecoration(
+                                  color: model.selectedCategory == category.title
+                                      ? AppColors.of(context).primary
+                                      : AppColors.of(context).secondaryBG,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    category.emoji ?? '📁',
+                                    style: const TextStyle(fontSize: 24),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                category.title ?? '',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.of(context).primaryText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 30),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

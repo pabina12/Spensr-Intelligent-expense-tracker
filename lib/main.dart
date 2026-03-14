@@ -26,22 +26,6 @@ class MyHttpOverrides extends HttpOverrides {
       ..badCertificateCallback = (X509Certificate cert, String host, int port) => true;
   }
 }
-Future<User?> _getInitialUser() async {
-  await Future.delayed(const Duration(seconds: 3));
-  
-  final firebaseUser = FirebaseAuth.instance.currentUser;
-  if (firebaseUser == null) return null;
-  
-  // ✅ Check if we have a JWT — if not, treat as logged out
-  final jwt = await TokenService.getToken();
-  if (jwt == null || jwt.isEmpty) {
-    // Sign out of Firebase too so they go through login flow
-    await FirebaseAuth.instance.signOut();
-    return null;
-  }
-  
-  return firebaseUser;
-}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

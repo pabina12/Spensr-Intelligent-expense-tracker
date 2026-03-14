@@ -66,7 +66,6 @@ class TransactionModel {
 // --- View Model ---
 class GetTransactionViewModel extends ChangeNotifier {
   static const String _baseUrl = 'http://10.0.2.2:5000/api';
-final ApiService _apiService = ApiService();
 
   final List<String> days = ["M", "T", "W", "T", "F", "S", "S"];
   final List<String> fullDayNames = [

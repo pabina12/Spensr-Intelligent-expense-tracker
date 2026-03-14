@@ -1,7 +1,5 @@
 const Transaction = require('../models/transaction.model.js');
 
-// 1. ADD TRANSACTION
-// 1. ADD TRANSACTION
 exports.addTransaction = async (req, res) => {
     try {
         // ADD 'emoji' HERE 👇
@@ -31,6 +29,10 @@ exports.addTransaction = async (req, res) => {
         res.status(500).json({ message: "Database Error", details: error.message });
     }
 };
+
+
+
+
 // 2. GET TRANSACTIONS (Filtered by User)
 exports.getTransactions = async (req, res) => {
     try {
