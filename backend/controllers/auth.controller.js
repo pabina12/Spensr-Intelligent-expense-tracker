@@ -237,24 +237,33 @@ exports.getProfile = async (req, res, next) => { // Ensure 'next' is the 3rd par
     }
 };
 
-// ✅ Add 'next' here too
-exports.updateFcmToken = async (req, res, next) => {
+// backend/controllers/auth.controller.js
+
+exports.updateFcmToken = async (req, res) => {
   try {
     const { fcmToken } = req.body;
-    if (!fcmToken) return res.status(400).json({ message: "fcmToken required" });
 
-    await User.updateOne(
-      { _id: req.user._id },
-      { $set: { fcmToken } }
+    if (!fcmToken) {
+      return res.status(400).json({ 
+        success: false, 
+        message: "FCM Token is required" 
+      });
+    }
+
+    // req.user is available because of the 'protect' middleware
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { fcmToken: fcmToken },
+      { new: true }
     );
 
-    return res.status(200).json({
-      status: "success",
+    res.status(200).json({
+      success: true,
       message: "Notification token updated successfully",
     });
-  } catch (e) {
-    console.error("[FCM UPDATE ERROR]", e);
-    next(e); // This ensures the 'next' object is handled correctly
+  } catch (error) {
+    console.error("FCM Update Error:", error);
+    res.status(500).json({ success: false, message: "Server error" });
   }
 };
 

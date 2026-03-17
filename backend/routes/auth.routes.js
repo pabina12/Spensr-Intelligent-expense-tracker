@@ -18,5 +18,6 @@ router.post("/google", auth.googleSignIn);
 
 // ── Protected routes (requires Bearer token) ──────────────────────────────────
 router.get("/profile",   protect, auth.getProfile);
-router.post("/fcm-token", protect, auth.updateFcmToken); 
+router.post('/fcm-token', protect, auth.updateFcmToken);
+// router.post("/fcm-token", protect, auth.updateFcmToken); 
 module.exports = router;
