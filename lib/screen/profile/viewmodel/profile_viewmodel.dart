@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
 
 class ProfileViewModel extends ChangeNotifier {
@@ -36,7 +37,7 @@ class ProfileViewModel extends ChangeNotifier {
     'unlimited': 'Unlimited',
   };
 
-  final String _apiUrl = "http://10.0.2.2:5000/api/auth/profile";
+  final String _apiUrl = '${ApiConfig.baseUrl}/api/auth/profile';
 
   // ── Load user data from backend ────────────────────────────────────────────
 Future<void> loadUserData() async {

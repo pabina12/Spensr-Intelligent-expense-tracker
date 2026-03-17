@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:spensr/config/api_config.dart';
 import 'package:stacked/stacked.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/services/token_service.dart';
@@ -27,7 +28,7 @@ class Category {
   }
 }
 class AddTransactionViewModel extends BaseViewModel {
-  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+  static final String _baseUrl = '${ApiConfig.baseUrl}/api';
 
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode amountFocusNode = FocusNode();
@@ -38,7 +39,52 @@ class AddTransactionViewModel extends BaseViewModel {
 
   String _selectedCategory = "";
   String get selectedCategory => _selectedCategory;
+// Inside AddTransactionViewModel
 
+bool isEditing = false;
+String? editingId;
+
+// Call this when opening the sheet to edit
+void editTransaction(dynamic transaction) {
+  isEditing = true;
+  editingId = transaction['_id'];
+  transactionTitle.text = transaction['title'];
+  transactionAmount.text = transaction['amount'].toString();
+  isIncome = transaction['isIncome'] ?? false;
+  _selectedCategory = transaction['category'] ?? "";
+  notifyListeners();
+}
+
+Future<void> updateTransaction() async {
+  setBusy(true);
+  try {
+    final String? userEmail = await TokenService.getUserEmail();
+    if (userEmail == null || editingId == null) return;
+
+    final response = await http.put(
+      Uri.parse('$_baseUrl/transactions/$editingId?email=${userEmail.trim()}'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'title': transactionTitle.text.trim(),
+        'amount': double.tryParse(transactionAmount.text),
+        'category': _selectedCategory,
+        'isIncome': isIncome,
+        // The backend handles the rest!
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      // Clear fields and close
+      transactionTitle.clear();
+      transactionAmount.clear();
+      isEditing = false;
+    }
+  } catch (e) {
+    debugPrint('Update Error: $e');
+  } finally {
+    setBusy(false);
+  }
+}
   void selectCategory(String category) {
     _selectedCategory = category;
     notifyListeners();
@@ -90,9 +136,9 @@ Future<void> fetchCategories() async {
     String selectedEmoji = isIncome ? "💰" : "💸"; 
     try {
       final matchedCategory = _categories.firstWhere(
-        (c) => c.title?.toLowerCase().trim() == _selectedCategory.toLowerCase().trim(),
+        (c) => c.title.toLowerCase().trim() == _selectedCategory.toLowerCase().trim(),
       );
-      selectedEmoji = matchedCategory.emoji ?? selectedEmoji;
+      selectedEmoji = matchedCategory.emoji;
     } catch (_) {}
 
     final response = await http.post(
@@ -148,3 +194,4 @@ Future<void> deleteCategory(String id) async {
   }
 }
 }
+

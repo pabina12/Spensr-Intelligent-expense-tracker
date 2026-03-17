@@ -1,14 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../config/api_config.dart'; // adjust path if needed
 
 class AuthService {
-  // ── Emulator:        flutter run
-  // ── Physical device: flutter run --dart-define=BASE_URL=http://YOUR_IP:5000
-  static const String baseUrl = String.fromEnvironment(
-    'BASE_URL',
-    defaultValue: 'http://10.0.2.2:5000',
-  );
+  String get baseUrl => ApiConfig.baseUrl;
 
   // ─── SIGNUP ───────────────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> signup(

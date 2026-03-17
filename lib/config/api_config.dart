@@ -1,25 +1,35 @@
+import 'dart:io';
+
 class ApiConfig {
-  // ── SWITCH HERE: '10.0.2.2' for emulator, '172.25.0.34' for physical ──
-  static const bool _isPhysicalDevice = false;
-  // ───────────────────────────────────────────────────────────────────────
+  // ── Base URL — auto switches between emulator and physical device ──────────
+  static const String _emulatorUrl = 'http://10.0.2.2:5000';
+  static const String _deviceUrl   = 'http://192.168.1.73:5000';
 
-  static const String baseUrl = _isPhysicalDevice
-      ? 'http://172.25.0.34:5000'
-      : 'http://10.0.2.2:5000';
+  static String get baseUrl {
+    try {
+      final hostname = Platform.localHostname.toLowerCase();
+      final isEmulator = hostname.contains('emulator') ||
+                         hostname.contains('sdk_gphone') ||
+                         hostname.contains('generic');
+      return isEmulator ? _emulatorUrl : _deviceUrl;
+    } catch (_) {
+      return _deviceUrl;
+    }
+  }
 
-  // Auth
-  static const String login          = '$baseUrl/api/auth/login';
-  static const String register       = '$baseUrl/api/auth/signup';
-  static const String googleAuth     = '$baseUrl/api/auth/google';
-  static const String verifyOtp      = '$baseUrl/api/auth/verify-otp';
-  static const String profile        = '$baseUrl/api/auth/profile';
-  static const String updateFcmToken = '$baseUrl/api/auth/update-fcm-token';
-  static const String forgotPassword = '$baseUrl/api/auth/forgot-password';
-  static const String resetPassword  = '$baseUrl/api/auth/reset-password';
+  // ── Auth ──────────────────────────────────────────────────────────────────
+  static String get login          => '$baseUrl/api/auth/login';
+  static String get register       => '$baseUrl/api/auth/signup';
+  static String get googleAuth     => '$baseUrl/api/auth/google';
+  static String get verifyOtp      => '$baseUrl/api/auth/verify-otp';
+  static String get profile        => '$baseUrl/api/auth/profile';
+  static String get updateFcmToken => '$baseUrl/api/auth/update-fcm-token';
+  static String get forgotPassword => '$baseUrl/api/auth/forgot-password';
+  static String get resetPassword  => '$baseUrl/api/auth/reset-password';
 
-  // Transactions
-  static const String transactions   = '$baseUrl/api/transactions';
+  // ── Transactions ──────────────────────────────────────────────────────────
+  static String get transactions   => '$baseUrl/api/transactions';
 
-  // Payments
-  static const String payment        = '$baseUrl/api/payment';
+  // ── Payments ──────────────────────────────────────────────────────────────
+  static String get payment        => '$baseUrl/api/payment';
 }

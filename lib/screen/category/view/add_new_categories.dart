@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/common/ui/custom_keyboard_hide.dart';
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/category/components/select_emoij.dart';
 import 'package:spensr/screen/text_transaction/components/transaction_text_field.dart';
@@ -17,8 +18,7 @@ class AddCategoryViewModel extends BaseViewModel {
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode emojiFocusNode = FocusNode();
 
-  // 10.0.2.2 is correct for Emulator
-  static const String _baseUrl = 'http://10.0.2.2:5000/api'; 
+  static final String _baseUrl = ApiConfig.baseUrl+'/api'; // Base URL for API calls
 
   bool _canAddCategory = false;
   bool get canAddCategory => _canAddCategory;
@@ -187,3 +187,4 @@ const SizedBox sHSpan = SizedBox(height: 12.0);
 class UserDataService {
   bool get isLoggedIn => false; 
 }
+

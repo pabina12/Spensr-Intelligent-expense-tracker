@@ -5,11 +5,12 @@ import 'package:esewa_flutter_sdk/esewa_payment.dart';
 import 'package:esewa_flutter_sdk/esewa_payment_success_result.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/constant/esewa.dart';
 import 'package:spensr/services/notification_service.dart';
 import 'package:spensr/services/token_service.dart';
 
-const String _baseUrl = 'http://10.0.2.2:5000/api';
+final String _baseUrl = ApiConfig.baseUrl+'/api'; // Base URL for backend API (without trailing slash)
 
 class Esewa {
   final Dio _dio = Dio();
@@ -117,3 +118,4 @@ class Esewa {
     }
   }
 }
+

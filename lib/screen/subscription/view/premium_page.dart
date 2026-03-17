@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/function/esewa.dart';
 import 'package:spensr/common/ui/custom_gradient_button.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
@@ -23,7 +24,7 @@ class _PremiumPageState extends State<PremiumPage> {
   int  _currentPage = 0;
   bool _isLoading   = false;
 
-  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+  static final String _baseUrl = '${ApiConfig.baseUrl}/api';
 
   @override
   void dispose() {
@@ -489,3 +490,4 @@ class _PremiumPageState extends State<PremiumPage> {
     );
   }
 }
+

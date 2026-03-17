@@ -4,12 +4,13 @@ import 'package:esewa_flutter_sdk/esewa_config.dart';
 import 'package:esewa_flutter_sdk/esewa_payment.dart';
 import 'package:esewa_flutter_sdk/esewa_payment_success_result.dart';
 import 'package:flutter/material.dart';
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/constant/esewa.dart';
 import 'package:spensr/services/notification_service.dart';
 import 'package:spensr/services/auth_service.dart'; // your existing auth service
 
 // Base URL — swap 10.0.2.2 for your real server when deploying
-const String _baseUrl = 'http://10.0.2.2:5000/api';
+final String _baseUrl = '${ApiConfig.baseUrl}/api';
 
 class EsewaService {
   final Dio _dio = Dio();
@@ -229,3 +230,4 @@ class EsewaService {
     );
   }
 }
+

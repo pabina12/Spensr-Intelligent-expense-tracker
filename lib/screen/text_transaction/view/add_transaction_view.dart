@@ -428,8 +428,34 @@ class TransactionPage extends StatelessWidget {
   }
 
   void _handleEditTransaction(BuildContext context, dynamic transaction) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Edit mode coming soon!")));
-  }
+  final addViewModel = Provider.of<AddTransactionViewModel>(context, listen: false);
+  final getViewModel = Provider.of<GetTransactionViewModel>(context, listen: false);
+
+  // 1. Populate the view model with existing data
+  addViewModel.isEditing = true;
+  addViewModel.editingId = transaction.id; // Ensure your model has an 'id' field
+  addViewModel.transactionTitle.text = transaction.title ?? "";
+  addViewModel.transactionAmount.text = transaction.amount?.toString() ?? "";
+  addViewModel.onSignChange(transaction.isIncome ?? false);
+  addViewModel.selectCategory(transaction.category ?? "");
+
+  // 2. Show the same modal sheet
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _AddTransactionSheet(
+      addViewModel: addViewModel,
+      getViewModel: getViewModel,
+    ),
+  ).then((_) {
+    // 3. Reset editing state when the sheet is closed
+    addViewModel.isEditing = false;
+    addViewModel.editingId = null;
+    addViewModel.transactionTitle.clear();
+    addViewModel.transactionAmount.clear();
+  });
+}
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -510,11 +536,15 @@ class _AddTransactionSheet extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('New Transaction',
-                          style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              color: colors.primaryText)),
+                      // Change 'New Transaction' to:
+Text(
+  addViewModel.isEditing ? 'Edit Transaction' : 'New Transaction',
+  style: TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w900,
+    color: colors.primaryText,
+  ),
+),
                       CircleAvatar(
                           backgroundColor: colors.containerBG,
                           child: IconButton(
@@ -631,24 +661,26 @@ class _AddTransactionSheet extends StatelessWidget {
                     width: double.infinity,
                     height: 60,
                     child: ElevatedButton(
-                      onPressed: addViewModel.canAddTransaction &&
-                              !addViewModel.isBusy
-                          ? () async {
-                              await addViewModel.onSaveTransactionPressed();
-                              Navigator.pop(context);
-                              await getViewModel.getSyncedTransactions();
-                            }
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.primary,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20))),
-                      child: const Text('Confirm Transaction',
-                          style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white)),
-                    ),
+  onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
+      ? () async {
+          if (addViewModel.isEditing) {
+            await addViewModel.updateTransaction(); // You'll implement this in ViewModel
+          } else {
+            await addViewModel.onSaveTransactionPressed();
+          }
+          Navigator.pop(context);
+          await getViewModel.getSyncedTransactions();
+        }
+      : null,
+  style: ElevatedButton.styleFrom(
+    backgroundColor: addViewModel.isEditing ? Colors.blueAccent : colors.primary,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+  ),
+  child: Text(
+    addViewModel.isEditing ? 'Update Changes' : 'Confirm Transaction',
+    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white),
+  ),
+),
                   ),
                 ],
               ),

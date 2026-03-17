@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:stacked/stacked.dart';
 
@@ -10,8 +11,7 @@ class AddCategoryViewModel extends BaseViewModel {
   final FocusNode titleFocusNode = FocusNode();
   final FocusNode emojiFocusNode = FocusNode();
 
-  // URL for Android Emulator to reach localhost
-  static const String _baseUrl = 'http://10.0.2.2:5000/api';
+  static final String _baseUrl = ApiConfig.baseUrl+'/api'; // Base URL for API calls
 
   bool _canAddCategory = false;
   bool get canAddCategory => _canAddCategory;
@@ -79,3 +79,4 @@ class AddCategoryViewModel extends BaseViewModel {
     super.dispose();
   }
 }
+

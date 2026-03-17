@@ -3,17 +3,11 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/config/api_config.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/services/token_service.dart';
 
 class TransactionService extends ChangeNotifier {
-  // ── Emulator:        flutter run
-  // ── Physical device: flutter run --dart-define=BASE_URL=http://172.25.0.34:5000
-  static const String _baseUrl = String.fromEnvironment(
-    'BASE_URL',
-    defaultValue: 'http://10.0.2.2:5000',
-  ) + '/api';
-
   List<TransactionModel> _transactions = [];
   List<TransactionModel> get transactions => _transactions;
 
@@ -62,7 +56,7 @@ class TransactionService extends ChangeNotifier {
       }
 
       final response = await http.get(
-        Uri.parse('$_baseUrl/transactions?email=$userEmail'),
+        Uri.parse('${ApiConfig.transactions}?email=$userEmail'), // ✅
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -124,10 +118,11 @@ class TransactionService extends ChangeNotifier {
 
     try {
       final response = await http.post(
-        Uri.parse('$_baseUrl/transactions'),
+        Uri.parse(ApiConfig.transactions), // ✅
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          'ngrok-skip-browser-warning': 'true',
         },
         body: body,
       );
@@ -164,8 +159,7 @@ class TransactionService extends ChangeNotifier {
   List<TransactionModel> getTransactionsForDateRange(
       DateTime startDate, DateTime endDate) {
     final start = DateTime(startDate.year, startDate.month, startDate.day);
-    final end =
-        DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
+    final end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
 
     return _transactions.where((tx) {
       final created = tx.createdAt;

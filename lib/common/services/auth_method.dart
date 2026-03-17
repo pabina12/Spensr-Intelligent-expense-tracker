@@ -4,15 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' as http;
+import 'package:spensr/config/api_config.dart'; // ← Import ApiConfig
+
 class NotificationSync {
   static Future<void> updateTokenOnBackend(String email) async {
-    // 1. Get the FCM Token from Firebase
     String? token = await FirebaseMessaging.instance.getToken();
-
     if (token != null) {
-      // 2. Send it to your Node.js server
       await http.post(
-        Uri.parse("http://10.0.2.2:5000/auth/update-fcm-token"),
+        Uri.parse(ApiConfig.updateFcmToken), 
         body: {
           "email": email,
           "fcmToken": token,
@@ -27,6 +26,7 @@ class GoogleSignInService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   static bool isInitialize = false;
+
   static Future<void> initSignIn() async {
     if (!isInitialize) {
       await _googleSignIn.initialize(
@@ -36,7 +36,7 @@ class GoogleSignInService {
     }
     isInitialize = true;
   }
-  
+
   // Sign in with Google
   static Future<UserCredential?> signInWithGoogle() async {
     try {
@@ -60,13 +60,12 @@ class GoogleSignInService {
         accessToken: accessToken,
         idToken: idToken,
       );
-      final UserCredential userCredential = await FirebaseAuth.instance
-          .signInWithCredential(credential);
+      final UserCredential userCredential =
+          await FirebaseAuth.instance.signInWithCredential(credential);
       final User? user = userCredential.user;
       if (user != null) {
-        final userDoc = FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid);
+        final userDoc =
+            FirebaseFirestore.instance.collection('users').doc(user.uid);
         final docSnapshot = await userDoc.get();
         if (!docSnapshot.exists) {
           await userDoc.set({
@@ -87,6 +86,7 @@ class GoogleSignInService {
       rethrow;
     }
   }
+
   // Sign out
   static Future<void> signOut() async {
     try {
@@ -99,27 +99,27 @@ class GoogleSignInService {
       rethrow;
     }
   }
+
   // Get current user
   static User? getCurrentUser() {
     return _auth.currentUser;
   }
+
   static Future<void> updateTokenOnBackend(String email) async {
-  try {
-    String? token = await FirebaseMessaging.instance.getToken();
-    if (token != null) {
-      // Use your actual backend URL here
-      final url = Uri.parse("http://10.0.2.2:5000/auth/update-fcm-token");
-      await http.post(
-        url,
-        body: {
-          "email": email,
-          "fcmToken": token,
-        },
-      );
-      debugPrint("FCM Token synced for $email");
+    try {
+      String? token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await http.post(
+          Uri.parse(ApiConfig.updateFcmToken), 
+          body: {
+            "email": email,
+            "fcmToken": token,
+          },
+        );
+        debugPrint("FCM Token synced for $email");
+      }
+    } catch (e) {
+      debugPrint("Token sync failed: $e");
     }
-  } catch (e) {
-    debugPrint("Token sync failed: $e");
   }
-}
 }

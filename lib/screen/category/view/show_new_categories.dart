@@ -60,7 +60,7 @@ class ShowCategoriesScreen extends StatelessWidget {
                         final category = model.categories[index];
                         return GestureDetector(
                           onTap: () {
-                            model.selectCategory(category.title ?? "");
+                            model.selectCategory(category.title);
                             Navigator.pop(context);
                           },
                           child: Column(
@@ -76,14 +76,14 @@ class ShowCategoriesScreen extends StatelessWidget {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    category.emoji ?? '📁',
+                                    category.emoji,
                                     style: const TextStyle(fontSize: 24),
                                   ),
                                 ),
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                category.title ?? '',
+                                category.title,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: AppColors.of(context).primaryText,
