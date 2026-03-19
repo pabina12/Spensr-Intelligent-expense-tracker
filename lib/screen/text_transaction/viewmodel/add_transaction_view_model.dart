@@ -28,6 +28,14 @@ class Category {
   }
 }
 class AddTransactionViewModel extends BaseViewModel {
+
+AddTransactionViewModel({String? description, bool? isIncome, double? amount, String? category}){
+  if(description != null) transactionTitle.text = description;
+  if(amount != null) transactionAmount.text = amount.toString();
+  if(isIncome != null) this.isIncome = isIncome;
+  if(category != null) _selectedCategory = category;
+}
+
   static final String _baseUrl = '${ApiConfig.baseUrl}/api';
 
   final FocusNode titleFocusNode = FocusNode();
@@ -125,6 +133,45 @@ Future<void> fetchCategories() async {
   }
 
   Future<void> _onSaveTransactionPressed() async {
+    final title = transactionTitle.text.trim();
+    final amountText = transactionAmount.text.trim();
+    final amount = double.tryParse(amountText);
+    final String? userEmail = await TokenService.getUserEmail();
+
+    if (userEmail == null || amount == null || amount <= 0) return;
+
+    // Use the logic we refined to find the correct emoji
+    String selectedEmoji = isIncome ? "💰" : "💸"; 
+    try {
+      final matchedCategory = _categories.firstWhere(
+        (c) => c.title.toLowerCase().trim() == _selectedCategory.toLowerCase().trim(),
+      );
+      selectedEmoji = matchedCategory.emoji;
+    } catch (_) {}
+
+    final response = await http.post(
+      Uri.parse('$_baseUrl/transactions'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': userEmail,
+        'title': title,
+        'amount': amount,
+        'category': _selectedCategory,
+        'emoji': selectedEmoji,
+        'isIncome': isIncome,
+        'createdAt': DateTime.now().toIso8601String(),
+      }),
+    );
+
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      transactionTitle.clear();
+      transactionAmount.clear();
+      _selectedCategory = "";
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveTransaction() async {
     final title = transactionTitle.text.trim();
     final amountText = transactionAmount.text.trim();
     final amount = double.tryParse(amountText);

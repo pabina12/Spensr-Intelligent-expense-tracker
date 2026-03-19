@@ -1,4 +1,5 @@
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:stacked/stacked.dart';
 import 'package:injectable/injectable.dart';
 
@@ -52,6 +53,7 @@ class RecordVoiceViewModel extends BaseViewModel {
   }
 
   void onMicTapped(List<Category> availableCategories) async {
+      print('Stopping listening and starting extraction');
     if (_isListening) {
       await stopAndExtract(availableCategories);
     } else {

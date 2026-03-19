@@ -1,27 +1,60 @@
 import 'package:injectable/injectable.dart';
-import 'package:string_similarity/string_similarity.dart';
-
-// Ensure this path matches your project structure
-import 'package:spensr/features/category/models/category.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/transaction_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';
+import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
+import 'package:string_similarity/string_similarity.dart';
 
 @LazySingleton()
 class RuleBasedExtractionService implements TransactionExtractionService {
   static const _expenseKeywords = [
-    'spent', 'paid', 'bought', 'cost', 'charged', 'expense', 
-    'bill', 'payment', 'pay', 'purchase', 'shopping',
+    'spent',
+    'paid',
+    'bought',
+    'cost',
+    'charged',
+    'expense',
+    'bill',
+    'payment',
+    'pay',
+    'purchase',
+    'shopping',
   ];
 
   static const _incomeKeywords = [
-    'received', 'earned', 'salary', 'income', 'got paid', 
-    'refund', 'credited', 'bonus', 'deposit', 'wage', 'freelance',
+    'received',
+    'earned',
+    'salary',
+    'income',
+    'got paid',
+    'refund',
+    'credited',
+    'bonus',
+    'deposit',
+    'wage',
+    'freelance',
   ];
 
   static const _noiseWords = [
-    'on', 'for', 'the', 'a', 'an', 'of', 'in', 'to', 'from', 
-    'my', 'i', 'and', 'with', 'at', 'just', 'about', 'around', 
-    'some', 'today', 'yesterday',
+    'on',
+    'for',
+    'the',
+    'a',
+    'an',
+    'of',
+    'in',
+    'to',
+    'from',
+    'my',
+    'i',
+    'and',
+    'with',
+    'at',
+    'just',
+    'about',
+    'around',
+    'some',
+    'today',
+    'yesterday',
   ];
 
   static final _amountRegex = RegExp(
@@ -50,56 +83,29 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     final isIncome = typeResult.isIncome;
     if (typeResult.hasKeyword) confidence += 0.2;
 
-    // 3. Clean string for Category & Title matching
-    final cleanedForMatching = _removeMatched(
+    // 3. Match category
+    final remainingText = _removeMatched(
       lowerText,
       amountResult.matchedString,
       typeResult.matchedKeywords,
     );
-
-    // 4. Match category
-    final categoryResult = _matchCategory(cleanedForMatching, categories);
+    final categoryResult = _matchCategory(remainingText, categories);
     if (categoryResult.categoryTitle != null && categoryResult.score >= 0.5) {
       confidence += 0.25;
     }
 
-    // 5. Extract title
-    final title = _generateSmartTitle(
-      cleanedForMatching,
-      categoryResult.matchedToken,
-    );
+    // 4. Extract title
+    final title = _extractTitle(remainingText, categoryResult.matchedToken);
     if (title != null && title.isNotEmpty) confidence += 0.2;
 
     return ExtractedTransaction(
-      title: title ?? _capitalize(cleanedForMatching),
+      title: title,
       amount: amount,
       categoryTitle: categoryResult.categoryTitle,
       isIncome: isIncome,
       confidence: confidence,
       source: ExtractionTier.ruleBased,
     );
-  }
-
-  String? _generateSmartTitle(String text, String? categoryToken) {
-    String processed = text;
-    
-    if (categoryToken != null) {
-      processed = processed.replaceFirst(categoryToken, ' ');
-    }
-
-    final words = processed
-        .split(RegExp(r'\s+'))
-        .where((w) => w.length > 1 && !_noiseWords.contains(w))
-        .toList();
-
-    if (words.isEmpty) return _capitalize(categoryToken);
-
-    return _capitalize(words.join(' ').trim());
-  }
-
-  String? _capitalize(String? s) {
-    if (s == null || s.isEmpty) return s;
-    return s[0].toUpperCase() + s.substring(1);
   }
 
   _AmountResult _extractAmount(String text) {
@@ -114,6 +120,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
   _TypeResult _detectTransactionType(String text) {
     final matchedKeywords = <String>[];
 
+    // Check multi-word phrases first
     for (final keyword in _incomeKeywords) {
       if (text.contains(keyword)) {
         return _TypeResult(true, true, [keyword]);
@@ -129,6 +136,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
       return _TypeResult(false, true, matchedKeywords);
     }
 
+    // Default to expense
     return const _TypeResult(false, false, []);
   }
 
@@ -167,10 +175,12 @@ class RuleBasedExtractionService implements TransactionExtractionService {
       final catTitle = category.title?.toLowerCase();
       if (catTitle == null) continue;
 
+      // Check exact substring match first
       if (text.contains(catTitle)) {
         return _CategoryResult(category.title, 1.0, catTitle);
       }
 
+      // Then fuzzy match individual tokens
       for (final token in tokens) {
         final score = StringSimilarity.compareTwoStrings(token, catTitle);
         if (score > bestScore && score >= 0.4) {
@@ -183,9 +193,27 @@ class RuleBasedExtractionService implements TransactionExtractionService {
 
     return _CategoryResult(bestCategory, bestScore, bestToken);
   }
+
+  String? _extractTitle(String remainingText, String? categoryToken) {
+    var text = remainingText;
+    if (categoryToken != null && categoryToken.isNotEmpty) {
+      text = text.replaceFirst(categoryToken, ' ');
+    }
+
+    final words = text
+        .split(RegExp(r'\s+'))
+        .where((w) => w.length > 1 && !_noiseWords.contains(w))
+        .toList();
+
+    if (words.isEmpty) {
+      // Fall back to category token as title
+      return categoryToken;
+    }
+
+    return words.join(' ').trim();
+  }
 }
 
-// Internal Helper Classes
 class _AmountResult {
   final double? amount;
   final String matchedString;

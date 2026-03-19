@@ -12,6 +12,7 @@ class AuthService {
     String email,
     String password,
   ) async {
+    print("signup called with: name=$name, email=$email");
     try {
       final res = await http
           .post(
@@ -25,18 +26,18 @@ class AuthService {
           )
           .timeout(const Duration(seconds: 10));
 
+      print("here ${res.statusCode} ${res.body}");
+
       return _parse(res);
     } catch (e) {
+      print(e);
       debugPrint("Signup error: $e");
       return _error(e.toString());
     }
   }
 
   // ─── LOGIN ────────────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> login(
-    String email,
-    String password,
-  ) async {
+  Future<Map<String, dynamic>> login(String email, String password) async {
     try {
       final res = await http
           .post(
@@ -57,10 +58,7 @@ class AuthService {
   }
 
   // ─── VERIFY OTP ───────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> verifyOtp(
-    String email,
-    String otp,
-  ) async {
+  Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
     try {
       final res = await http
           .post(
@@ -101,7 +99,9 @@ class AuthService {
   // ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> forgotPassword(String email) async {
     try {
-      debugPrint("📡 Forgot password request → $baseUrl/api/auth/forgot-password");
+      debugPrint(
+        "📡 Forgot password request → $baseUrl/api/auth/forgot-password",
+      );
       final res = await http
           .post(
             Uri.parse("$baseUrl/api/auth/forgot-password"),
@@ -124,7 +124,9 @@ class AuthService {
     required String newPassword,
   }) async {
     try {
-      debugPrint("📡 Reset password request → $baseUrl/api/auth/reset-password");
+      debugPrint(
+        "📡 Reset password request → $baseUrl/api/auth/reset-password",
+      );
       final res = await http
           .post(
             Uri.parse("$baseUrl/api/auth/reset-password"),
@@ -153,10 +155,7 @@ class AuthService {
   // ─── HELPERS ──────────────────────────────────────────────────────────────────
   Map<String, dynamic> _parse(http.Response res) {
     try {
-      return {
-        "status": res.statusCode,
-        "data": jsonDecode(res.body),
-      };
+      return {"status": res.statusCode, "data": jsonDecode(res.body)};
     } catch (_) {
       return {
         "status": res.statusCode,

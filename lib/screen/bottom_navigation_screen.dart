@@ -1,20 +1,20 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:spensr/screen/chart/view/chart.dart'; 
+import 'package:spensr/screen/chart/view/chart.dart';
 import 'package:spensr/screen/home/view/homeview.dart';
 import 'package:spensr/screen/profile/view/profile_view.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/report/view/report.dart';
-import 'package:spensr/screen/voice_transaction/view/record_voice.dart';
+import 'package:spensr/screen/voice_transaction/view/record_voice_view.dart';
+import 'package:spensr/screen/voice_transaction_v1/view/record_voice.dart';
 
 @RoutePage()
 class BottomNavigationScreen extends StatefulWidget {
   const BottomNavigationScreen({super.key});
 
   @override
-  State<BottomNavigationScreen> createState() =>
-      _BottomNavigationScreenState();
+  State<BottomNavigationScreen> createState() => _BottomNavigationScreenState();
 }
 
 class _BottomNavigationScreenState extends State<BottomNavigationScreen> {
@@ -23,20 +23,21 @@ class _BottomNavigationScreenState extends State<BottomNavigationScreen> {
   final List<Widget> _screens = const [
     HomeScreen(),
     ChartView(),
-    VoiceScreen(),
+    RecordVoiceView(),
     TransactionReportView(),
     AccountView(),
   ];
-@override
-void initState() {
-  super.initState();
-  // Trigger the profile fetch after the first frame
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) {
-      context.read<ProfileViewModel>().loadUserData();
-    }
-  });
-}
+  @override
+  void initState() {
+    super.initState();
+    // Trigger the profile fetch after the first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<ProfileViewModel>().loadUserData();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -96,11 +97,7 @@ void initState() {
           },
           backgroundColor: Colors.transparent,
           elevation: 0,
-          child: const Icon(
-            Icons.mic,
-            size: 32,
-            color: Colors.white,
-          ),
+          child: const Icon(Icons.mic, size: 32, color: Colors.white),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
