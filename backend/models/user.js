@@ -27,7 +27,8 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
-    profileImage: { type: String, default: null },
+    profileImage: { type: String, trim: true, default: "default-profile.png" }, 
+
     fcmToken: { type: String, default: null },
 
     // ✅ All 4 plans + "none" for users who haven't bought anything

@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:spensr/config/api_config.dart';
+import 'package:http_parser/http_parser.dart';
 
 class AccountView extends StatefulWidget {
   const AccountView({super.key});
@@ -25,7 +26,6 @@ class AccountView extends StatefulWidget {
 
 class _AccountViewState extends State<AccountView> {
   final ImagePicker _imagePicker = ImagePicker();
-  XFile? _selectedImage;
   bool _isUploading = false;
 
   @override
@@ -74,6 +74,48 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
+  // ── Upload profile picture ──────────────────────────────────────────────────
+  Future<void> _uploadProfilePicture(File imageFile) async {
+    setState(() => _isUploading = true);
+    try {
+      final token = await TokenService.getToken();
+      if (token == null) return;
+
+      final uri     = Uri.parse(ApiConfig.uploadProfilePicture);
+      final request = http.MultipartRequest('POST', uri)
+        ..headers['Authorization'] = 'Bearer $token'
+        ..files.add(await http.MultipartFile.fromPath('profileImage', imageFile.path));
+
+      final streamed = await request.send();
+      final response = await http.Response.fromStream(streamed);
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final newImageUrl = data['data']['profileImage'] as String;
+        context.read<ProfileViewModel>().updateProfileImage(newImageUrl);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile picture updated!'), backgroundColor: Colors.green),
+        );
+      } else {
+        final err = jsonDecode(response.body);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err['message'] ?? 'Upload failed'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } catch (e) {
+      debugPrint('Upload error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Network error. Please try again.'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploading = false);
+    }
+  }
+
   // ── Image picking ───────────────────────────────────────────────────────────
   Future<void> _pickFromCamera() async {
     final hasPermission = await _requestPermission(Permission.camera);
@@ -82,9 +124,7 @@ class _AccountViewState extends State<AccountView> {
       source: ImageSource.camera,
       imageQuality: 80,
     );
-    if (photo != null) {
-      setState(() => _selectedImage = photo);
-    }
+    if (photo != null) await _uploadProfilePicture(File(photo.path));
   }
 
   Future<void> _pickFromGallery() async {
@@ -93,9 +133,7 @@ class _AccountViewState extends State<AccountView> {
         source: ImageSource.gallery,
         imageQuality: 80,
       );
-      if (image != null) {
-        setState(() => _selectedImage = image);
-      }
+      if (image != null) await _uploadProfilePicture(File(image.path));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -217,9 +255,7 @@ class _AccountViewState extends State<AccountView> {
             CircleAvatar(
               radius: 55,
               backgroundColor: Colors.white10,
-              backgroundImage: _selectedImage != null
-                  ? FileImage(File(_selectedImage!.path)) as ImageProvider
-                  : NetworkImage(vm.profileImage),
+              backgroundImage: NetworkImage(vm.profileImage),
             ),
             Positioned(
               bottom: 0,
@@ -332,8 +368,6 @@ class _AccountViewState extends State<AccountView> {
     final nameController   = TextEditingController(text: vm.name);
     final emailController  = TextEditingController(text: vm.email);
     final phoneController  = TextEditingController();
-    File? pickedImage;
-    bool isSaving = false;
 
     final sheetBG   = isDark ? const Color(0xFF0A1633) : Colors.white;
     final inputBG   = isDark ? const Color(0xFF1A2550) : const Color(0xFFF5F7FF);
@@ -391,83 +425,11 @@ class _AccountViewState extends State<AccountView> {
                 ),
                 const SizedBox(height: 20),
 
-                // ── Avatar picker with camera/gallery ─────────────────────────
                 Center(
-                  child: GestureDetector(
-                    onTap: () async {
-                      showModalBottomSheet(
-                        context: ctx,
-                        backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                        ),
-                        builder: (_) => SafeArea(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListTile(
-                                  leading: const Icon(Icons.camera),
-                                  title: const Text('Open Camera'),
-                                  onTap: () async {
-                                    Navigator.pop(ctx);
-                                    final hasPermission = await _requestPermission(Permission.camera);
-                                    if (!hasPermission) return;
-                                    final photo = await _imagePicker.pickImage(
-                                      source: ImageSource.camera,
-                                      imageQuality: 80,
-                                    );
-                                    if (photo != null) {
-                                      setSheetState(() => pickedImage = File(photo.path));
-                                    }
-                                  },
-                                ),
-                                ListTile(
-                                  leading: const Icon(Icons.browse_gallery),
-                                  title: const Text('Open Gallery'),
-                                  onTap: () async {
-                                    Navigator.pop(ctx);
-                                    final image = await _imagePicker.pickImage(
-                                      source: ImageSource.gallery,
-                                      maxWidth: 512,
-                                      maxHeight: 512,
-                                      imageQuality: 80,
-                                    );
-                                    if (image != null) {
-                                      setSheetState(() => pickedImage = File(image.path));
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                    child: Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 45,
-                          backgroundColor: Colors.white10,
-                          backgroundImage: pickedImage != null
-                              ? FileImage(pickedImage!) as ImageProvider
-                              : NetworkImage(vm.profileImage),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF6366F1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.camera_alt, color: Colors.white, size: 14),
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: CircleAvatar(
+                    radius: 45,
+                    backgroundColor: Colors.white10,
+                    backgroundImage: NetworkImage(vm.profileImage),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -515,31 +477,11 @@ class _AccountViewState extends State<AccountView> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
                     ),
-                    onPressed: isSaving
-                        ? null
-                        : () async {
-                            setSheetState(() => isSaving = true);
-                            await _saveProfile(
-                              context: context,
-                              ctx: ctx,
-                              vm: vm,
-                              name: nameController.text.trim(),
-                              email: emailController.text.trim(),
-                              phone: phoneController.text.trim(),
-                              image: pickedImage,
-                            );
-                            setSheetState(() => isSaving = false);
-                          },
-                    child: isSaving
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Save Changes',
-                            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-                          ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text(
+                      'Save Changes',
+                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ],
@@ -584,58 +526,6 @@ class _AccountViewState extends State<AccountView> {
         ),
       ],
     );
-  }
-
-  // ── Save profile ────────────────────────────────────────────────────────────
-  Future<void> _saveProfile({
-    required BuildContext context,
-    required BuildContext ctx,
-    required ProfileViewModel vm,
-    required String name,
-    required String email,
-    required String phone,
-    File? image,
-  }) async {
-    try {
-      final token = await TokenService.getToken();
-      if (token == null) return;
-
-      final uri     = Uri.parse('${ApiConfig.baseUrl}/api/auth/profile/update');
-      final request = http.MultipartRequest('PATCH', uri)
-        ..headers['Authorization'] = 'Bearer $token'
-        ..fields['name']  = name
-        ..fields['email'] = email
-        ..fields['phone'] = phone;
-
-      if (image != null) {
-        request.files.add(await http.MultipartFile.fromPath('profileImage', image.path));
-      }
-
-      final streamed = await request.send();
-      final response = await http.Response.fromStream(streamed);
-
-      if (!context.mounted) return;
-
-      if (response.statusCode == 200) {
-        await context.read<ProfileViewModel>().loadUserData();
-        Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully!'), backgroundColor: Colors.green),
-        );
-      } else {
-        final err = jsonDecode(response.body);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err['message'] ?? 'Update failed'), backgroundColor: Colors.redAccent),
-        );
-      }
-    } catch (e) {
-      debugPrint('Profile update error: $e');
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Network error. Please try again.'), backgroundColor: Colors.redAccent),
-        );
-      }
-    }
   }
 
   // ── Upgrade card ────────────────────────────────────────────────────────────

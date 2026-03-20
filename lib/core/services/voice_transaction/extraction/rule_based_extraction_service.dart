@@ -1,3 +1,4 @@
+// ignore: depend_on_referenced_packages
 import 'package:injectable/injectable.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/transaction_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';

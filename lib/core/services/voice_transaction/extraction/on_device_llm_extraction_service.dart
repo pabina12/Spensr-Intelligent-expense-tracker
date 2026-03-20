@@ -4,13 +4,14 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/dio.dart' as dio show CancelToken;
 import 'package:flutter_gemma/flutter_gemma.dart';
+// ignore: depend_on_referenced_packages
 import 'package:injectable/injectable.dart';
+// ignore: depend_on_referenced_packages
 import 'package:path_provider/path_provider.dart'
     show getApplicationSupportDirectory;
 import 'package:spensr/core/logger/logger_service.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/transaction_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';
-import 'package:spensr/features/category/models/category.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:string_similarity/string_similarity.dart';
 
@@ -219,8 +220,9 @@ class OnDeviceLlmExtractionService implements TransactionExtractionService {
     }
 
     final categoryNames = categories
+        // ignore: unnecessary_null_comparison
         .where((c) => c.title != null)
-        .map((c) => c.title!)
+        .map((c) => c.title)
         .toList();
 
     final categoryHints = _buildCategoryHints(categoryNames);

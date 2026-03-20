@@ -1,8 +1,10 @@
-const bcrypt    = require("bcrypt");
-const jwt       = require("jsonwebtoken");
-const admin     = require("firebase-admin");
-const User      = require("../models/user.js");
-const Otp       = require("../models/otp.js");
+const bcrypt       = require("bcrypt");
+const jwt          = require("jsonwebtoken");
+const admin        = require("firebase-admin");
+const path         = require("path");
+const fs           = require("fs");
+const User         = require("../models/user.js");
+const Otp          = require("../models/otp.js");
 const sendOtpEmail = require("../utils/mailer.js");
 
 const {
@@ -13,8 +15,6 @@ const {
   resetPasswordSchema,
 } = require("../validators/auth.validator");
 
-// ─── Utilities ───────────────────────────────────────────────────────────────
-
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const makeOtp        = () => String(Math.floor(100000 + Math.random() * 900000));
 const signToken      = (userId) =>
@@ -22,10 +22,6 @@ const signToken      = (userId) =>
 const zodError = (res, e) =>
   res.status(400).json({ errors: e.errors.map((err) => err.message) });
 
-// ─── Helper: build plan info block ───────────────────────────────────────────
-// NOTE: This is the single source of truth. Do NOT copy this into payment.controller.js —
-// import it from here instead:
-//   const { buildPlanInfo } = require("./auth.controller");
 const buildPlanInfo = (user) => {
   const now = new Date();
   let isActive         = false;
@@ -33,7 +29,6 @@ const buildPlanInfo = (user) => {
 
   if (user.plan !== "none") {
     if (!user.planExpiryDate) {
-      // Unlimited plan — never expires
       isActive         = true;
       secondsRemaining = null;
     } else {
@@ -56,8 +51,6 @@ const buildPlanInfo = (user) => {
 };
 
 exports.buildPlanInfo = buildPlanInfo;
-
-// ─── SIGNUP ──────────────────────────────────────────────────────────────────
 
 exports.signup = async (req, res) => {
   let newUser;
@@ -89,9 +82,7 @@ exports.signup = async (req, res) => {
     await Otp.deleteMany({ email, purpose: "verify" });
     await Otp.create({ email, otpHash, purpose: "verify", expiresAt });
 
-    
     try {
-      // Pass 'signup' so the professional mailer uses the correct template
       await sendOtpEmail(email, otp, "signup");
     } catch (mailError) {
       console.error("[SIGNUP] Mail failed, rolling back:", mailError);
@@ -102,7 +93,6 @@ exports.signup = async (req, res) => {
       });
     }
 
-
     return res.status(201).json({
       message: "Signup successful. Please check your email for the OTP.",
     });
@@ -112,8 +102,6 @@ exports.signup = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
-
-// ─── LOGIN (email/password) ───────────────────────────────────────────────────
 
 exports.login = async (req, res) => {
   try {
@@ -145,7 +133,7 @@ exports.login = async (req, res) => {
           id:           user._id,
           name:         user.name,
           email:        user.email,
-          profileImage: user.profileImage || "https://i.pravatar.cc/150",
+          profileImage: user.profileImage,
           ...buildPlanInfo(user),
         },
       },
@@ -157,30 +145,22 @@ exports.login = async (req, res) => {
   }
 };
 
-// ─── GOOGLE SIGN IN ───────────────────────────────────────────────────────────
-// FIX: Now returns a signed JWT (accessToken) just like email login.
-// Flutter saves this token via TokenService.saveGoogleSession() so all
-// subsequent protected requests use a consistent, server-issued token —
-// preventing the Firebase UID / stored-email mismatch that caused 401s.
-
 exports.googleSignIn = async (req, res) => {
   try {
     const { idToken } = req.body;
     if (!idToken)
       return res.status(400).json({ message: "Firebase ID token required" });
 
-    // 1. Verify with Firebase Admin
     const decoded = await admin.auth().verifyIdToken(idToken);
     const email   = normalizeEmail(decoded.email);
 
-    // 2. Find or create user in MongoDB (upsert to avoid race conditions)
     let user = await User.findOne({ email });
 
     if (!user) {
       user = await User.create({
         name:         decoded.name    || "User",
         email,
-        profileImage: decoded.picture || null,
+        profileImage: decoded.picture || "default-profile.png",
         firebaseUid:  decoded.uid,
         authProvider: "google",
         isVerified:   true,
@@ -195,20 +175,17 @@ exports.googleSignIn = async (req, res) => {
       if (dirty) await user.save();
     }
 
-    // 3. ✅ FIX: Sign a JWT so Flutter can use it for all protected routes.
-    //    Flutter should call TokenService.saveGoogleSession(token, email)
-    //    after receiving this response.
     const accessToken = signToken(user._id.toString());
 
     return res.status(200).json({
       status: "success",
       data: {
-        accessToken, // ← was missing before; caused all 401s for Google users
+        accessToken,
         user: {
           id:           user._id,
           name:         user.name,
           email:        user.email,
-          profileImage: user.profileImage || decoded.picture || "https://i.pravatar.cc/150",
+          profileImage: user.profileImage,
           authProvider: user.authProvider,
           ...buildPlanInfo(user),
         },
@@ -216,44 +193,39 @@ exports.googleSignIn = async (req, res) => {
     });
   } catch (e) {
     console.error("[GOOGLE SIGN IN ERROR]", e);
-    // ✅ Don't leak e.message to client
     return res.status(401).json({ message: "Invalid Firebase token" });
   }
 };
 
-// On your Node.js Server (controllers/auth.controller.js)
-exports.getProfile = async (req, res, next) => { // Ensure 'next' is the 3rd parameter
-    try {
-        const user = await User.findById(req.user._id);
-        if (!user) {
-            return res.status(404).json({ message: "User not found" });
-        }
-        res.status(200).json({
-            status: "success",
-            data: user // This matches your 'decoded['data']' logic in Flutter
-        });
-    } catch (error) {
-        next(error); // This line fails if 'next' isn't in the function signature
+exports.getProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
+    res.status(200).json({
+      status: "success",
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
-
-// backend/controllers/auth.controller.js
 
 exports.updateFcmToken = async (req, res) => {
   try {
     const { fcmToken } = req.body;
 
     if (!fcmToken) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "FCM Token is required" 
+      return res.status(400).json({
+        success: false,
+        message: "FCM Token is required",
       });
     }
 
-    // req.user is available because of the 'protect' middleware
-    const user = await User.findByIdAndUpdate(
+    await User.findByIdAndUpdate(
       req.user.id,
-      { fcmToken: fcmToken },
+      { fcmToken },
       { new: true }
     );
 
@@ -267,7 +239,45 @@ exports.updateFcmToken = async (req, res) => {
   }
 };
 
-// ─── VERIFY OTP ───────────────────────────────────────────────────────────────
+exports.uploadProfilePicture = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No image file provided" });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (
+      user.profileImage &&
+      user.profileImage !== "default-profile.png" &&
+      !user.profileImage.startsWith("http")
+    ) {
+      const oldPath = path.join(__dirname, "../public/profile_pictures", user.profileImage);
+      if (fs.existsSync(oldPath)) {
+        fs.unlinkSync(oldPath);
+      }
+    }
+
+    const imageUrl = `${req.protocol}://${req.get("host")}/profile_pictures/${req.file.filename}`;
+
+    user.profileImage = imageUrl;
+    await user.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: "Profile picture updated successfully",
+      data: {
+        profileImage: imageUrl,
+      },
+    });
+  } catch (error) {
+    console.error("[UPLOAD PROFILE PICTURE ERROR]", error);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
 
 exports.verifyOtp = async (req, res) => {
   try {
@@ -299,9 +309,8 @@ exports.verifyOtp = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
-// --- FORGOT PASSWORD ---
+
 exports.forgotPassword = async (req, res) => {
-  console.log("📥 [RECV] Forgot Password request for:", req.body.email);
   try {
     const { email } = req.body;
     if (!email) return res.status(400).json({ message: "Email is required" });
@@ -311,28 +320,27 @@ exports.forgotPassword = async (req, res) => {
       return res.status(404).json({ message: "No user found with this email" });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpHash = await bcrypt.hash(otp, 10); // MUST HASH FOR BCRYPT
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
+    const otp       = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash   = await bcrypt.hash(otp, 10);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await Otp.deleteMany({ email, purpose: "reset" });
     await Otp.create({ email, otpHash, purpose: "reset", expiresAt });
 
     await sendOtpEmail(email, otp, "reset");
-    
+
     return res.status(200).json({ status: 200, message: "Reset OTP sent to email" });
   } catch (error) {
-    console.error("🔥 Forgot Password Error:", error);
+    console.error("Forgot Password Error:", error);
     return res.status(500).json({ message: "Server error" });
   }
 };
 
-// --- RESET PASSWORD ---
 exports.resetPassword = async (req, res) => {
   try {
     const parsed = resetPasswordSchema.parse(req.body);
-    const email = normalizeEmail(parsed.email);
-    const otp = String(parsed.otp).trim();
+    const email  = normalizeEmail(parsed.email);
+    const otp    = String(parsed.otp).trim();
 
     const otpDoc = await Otp.findOne({ email, purpose: "reset" }).sort({ _id: -1 });
 
@@ -349,31 +357,28 @@ exports.resetPassword = async (req, res) => {
     await User.updateOne({ email }, { $set: { passwordHash } });
     await Otp.deleteMany({ email, purpose: "reset" });
 
-    // Auto-login logic
     const updatedUser = await User.findOne({ email });
     const accessToken = signToken(updatedUser._id.toString());
 
-    return res.json({ 
+    return res.json({
       status: "success",
       message: "Password updated successfully",
       data: {
         accessToken,
         user: {
-          id: updatedUser._id,
-          name: updatedUser.name,
-          email: updatedUser.email,
-          profileImage: updatedUser.profileImage || "https://i.pravatar.cc/150",
+          id:           updatedUser._id,
+          name:         updatedUser.name,
+          email:        updatedUser.email,
+          profileImage: updatedUser.profileImage,
           ...buildPlanInfo(updatedUser),
         },
-      },      
+      },
     });
   } catch (e) {
     if (e.errors) return zodError(res, e);
     return res.status(500).json({ message: "Server error" });
   }
 };
-
-// ─── CHECK OTP STATUS (debug only — remove before production) ────────────────
 
 exports.checkOtpStatus = async (req, res) => {
   try {

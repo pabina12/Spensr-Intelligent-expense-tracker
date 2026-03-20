@@ -12,8 +12,8 @@ class ProfileViewModel extends ChangeNotifier {
   bool   _isPremium    = false;
   bool   _isLoading    = false;
   String _email        = "";
-  String _planName     = "No Plan";   // display label
-  String _planKey      = "none";      // raw value from backend
+  String _planName     = "No Plan";
+  String _planKey      = "none";
 
   DateTime? _planExpiryDate;
   String    _timeLeft = "";
@@ -28,7 +28,6 @@ class ProfileViewModel extends ChangeNotifier {
   String get planKey      => _planKey;
   String get timeLeft     => _timeLeft;
 
-  // ── Maps backend enum → display label ──────────────────────────────────────
   static const Map<String, String> _planLabels = {
     'none':      'No Plan',
     'trial':     '7-Day Trial',
@@ -39,83 +38,86 @@ class ProfileViewModel extends ChangeNotifier {
 
   final String _apiUrl = '${ApiConfig.baseUrl}/api/auth/profile';
 
-  // ── Load user data from backend ────────────────────────────────────────────
-Future<void> loadUserData() async {
-  _isLoading = true;
-  notifyListeners();
-
-  try {
-    // ✅ Always use the JWT saved by YOUR server first
-    String? token = await TokenService.getToken();
-
-    if (token == null || token.isEmpty) {
-      debugPrint("⚠️ No JWT found — user not logged in");
-      _isLoading = false;
-      notifyListeners();
-      return;
-    }
-
-    // Get email from Firebase for display only (not for auth)
-    final firebaseUser = FirebaseAuth.instance.currentUser;
-    if (firebaseUser != null) {
-      _email = firebaseUser.email ?? _email;
-      if (_name == "User" && firebaseUser.displayName != null) {
-        _name = firebaseUser.displayName!;
-      }
-    }
-
-    final response = await http.get(
-      Uri.parse(_apiUrl),
-      headers: {
-        'Authorization': 'Bearer $token', // ✅ JWT, not Firebase token
-        'Content-Type': 'application/json',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final decoded  = json.decode(response.body);
-      final userData = decoded['data'] ?? decoded['user'] ?? decoded;
-
-      _name         = userData['name']         ?? _name;
-      _profileImage = userData['profileImage'] ?? _profileImage;
-      _email        = userData['email']        ?? _email;
-      _planKey      = userData['plan']         ?? 'none';
-      _planName     = _planLabels[_planKey]    ?? _planKey.toUpperCase();
-      _isPremium    = userData['isPremium']    ?? false;
-
-      final expiryRaw = userData['planExpiryDate'];
-      if (expiryRaw != null) {
-        _planExpiryDate = DateTime.parse(expiryRaw).toLocal();
-        _startTimer();
-      } else {
-        _planExpiryDate = null;
-        _timeLeft       = "";
-        _countdownTimer?.cancel();
-      }
-
-      debugPrint("✅ Profile loaded | plan: $_planKey | isPremium: $_isPremium");
-    } else {
-      debugPrint("! Profile fetch failed: ${response.statusCode} ${response.body}");
-    }
-  } catch (e) {
-    debugPrint("❌ loadUserData error: $e");
-  } finally {
-    _isLoading = false;
+  // ── Update profile image locally after successful upload ───────────────────
+  void updateProfileImage(String newUrl) {
+    _profileImage = newUrl;
     notifyListeners();
   }
-}
+
+  // ── Load user data from backend ────────────────────────────────────────────
+  Future<void> loadUserData() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      String? token = await TokenService.getToken();
+
+      if (token == null || token.isEmpty) {
+        debugPrint("⚠️ No JWT found — user not logged in");
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      if (firebaseUser != null) {
+        _email = firebaseUser.email ?? _email;
+        if (_name == "User" && firebaseUser.displayName != null) {
+          _name = firebaseUser.displayName!;
+        }
+      }
+
+      final response = await http.get(
+        Uri.parse(_apiUrl),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final decoded  = json.decode(response.body);
+        final userData = decoded['data'] ?? decoded['user'] ?? decoded;
+
+        _name         = userData['name']         ?? _name;
+        _profileImage = userData['profileImage'] ?? _profileImage;
+        _email        = userData['email']        ?? _email;
+        _planKey      = userData['plan']         ?? 'none';
+        _planName     = _planLabels[_planKey]    ?? _planKey.toUpperCase();
+        _isPremium    = userData['isPremium']    ?? false;
+
+        final expiryRaw = userData['planExpiryDate'];
+        if (expiryRaw != null) {
+          _planExpiryDate = DateTime.parse(expiryRaw).toLocal();
+          _startTimer();
+        } else {
+          _planExpiryDate = null;
+          _timeLeft       = "";
+          _countdownTimer?.cancel();
+        }
+
+        debugPrint("✅ Profile loaded | plan: $_planKey | isPremium: $_isPremium");
+      } else {
+        debugPrint("! Profile fetch failed: ${response.statusCode} ${response.body}");
+      }
+    } catch (e) {
+      debugPrint("❌ loadUserData error: $e");
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   // ── Countdown timer ────────────────────────────────────────────────────────
   void _startTimer() {
     _countdownTimer?.cancel();
     _calculateTimeRemaining();
-    // Tick every minute (sufficient for d/h/m display)
     _countdownTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       _calculateTimeRemaining();
     });
   }
 
   void _calculateTimeRemaining() {
-    // Unlimited plan — no countdown
     if (_planExpiryDate == null || _planKey == 'unlimited') {
       _timeLeft = "";
       notifyListeners();
@@ -125,7 +127,6 @@ Future<void> loadUserData() async {
     final diff = _planExpiryDate!.difference(DateTime.now());
 
     if (diff.isNegative) {
-      // Plan just expired
       _timeLeft  = "Expired";
       _isPremium = false;
       _planKey   = "none";
@@ -142,12 +143,10 @@ Future<void> loadUserData() async {
     notifyListeners();
   }
 
-  // ── Called after successful purchase so UI refreshes immediately ───────────
   Future<void> refreshAfterPurchase() async {
     await loadUserData();
   }
 
-  // ── Logout cleanup ─────────────────────────────────────────────────────────
   void clearProfile() {
     _countdownTimer?.cancel();
     _name         = "User";
