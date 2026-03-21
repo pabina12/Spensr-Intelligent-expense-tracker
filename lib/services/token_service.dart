@@ -1,18 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TokenService {
-  static const String _tokenKey       = 'auth_token';
-  static const String _verificationKey = 'email_verified';
-  static const String _userEmailKey   = 'user_email';
+  static const String _tokenKey          = 'auth_token';
+  static const String _verificationKey   = 'email_verified';
+  static const String _userEmailKey      = 'user_email';
+  static const String _biometricKey      = 'biometric_enabled';
+  static const String _biometricTokenKey = 'biometric_token';
+  static const String _biometricEmailKey = 'biometric_email';
 
   // ── Save token ─────────────────────────────────────────────────────────────
   static Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
-    print('TokenService: Token saved successfully');
+    if (kDebugMode) print('TokenService: Token saved successfully');
   }
 
-  // Alias for legacy callers
   static Future<void> save(String token) async => saveToken(token);
 
   // ── Get token ──────────────────────────────────────────────────────────────
@@ -31,6 +34,7 @@ class TokenService {
   static Future<void> saveVerificationStatus(bool isVerified) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_verificationKey, isVerified);
+    if (kDebugMode) print('TokenService: Verification status saved');
   }
 
   static Future<bool> isVerified() async {
@@ -42,7 +46,7 @@ class TokenService {
   static Future<void> saveUserEmail(String email) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userEmailKey, email);
-    print('TokenService: Email saved successfully: $email');
+    if (kDebugMode) print('TokenService: Email saved successfully: $email');
   }
 
   static Future<String?> getUserEmail() async {
@@ -50,32 +54,55 @@ class TokenService {
     return prefs.getString(_userEmailKey);
   }
 
-  // Alias for legacy callers
   static Future<String?> getEmail() async => getUserEmail();
 
+  // ── Biometric preference ───────────────────────────────────────────────────
+  static Future<void> setBiometricEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_biometricKey, enabled);
+  }
+
+  static Future<bool> isBiometricEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_biometricKey) ?? false;
+  }
+
+  // ── Biometric session (survives logout) ────────────────────────────────────
+  static Future<void> saveBiometricSession(String token, String email) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_biometricTokenKey, token);
+    await prefs.setString(_biometricEmailKey, email);
+    if (kDebugMode) print('TokenService: Biometric session saved for $email');
+  }
+
+  static Future<String?> getBiometricToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_biometricTokenKey);
+  }
+
+  static Future<String?> getBiometricEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_biometricEmailKey);
+  }
+
   // ── Save Google Sign-In session ────────────────────────────────────────────
-  // Call this after a successful POST /api/auth/google response.
-  // Saves the JWT returned by the server so all future requests use it,
-  // preventing the mismatch between Firebase UID and stored email.
   static Future<void> saveGoogleSession({
     required String token,
     required String email,
   }) async {
     await saveToken(token);
     await saveUserEmail(email);
-    // Google users are always verified
     await saveVerificationStatus(true);
-    print('TokenService: Google session saved for $email');
+    if (kDebugMode) print('TokenService: Google session saved for $email');
   }
 
-  // ── Clear everything (call on logout) ─────────────────────────────────────
-  // Always call this before FirebaseAuth.instance.signOut() to prevent
-  // stale tokens causing 401s on the next login.
+  // ── Clear everything on logout (biometric session survives) ───────────────
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_verificationKey);
     await prefs.remove(_userEmailKey);
-    print('TokenService: All auth data cleared');
+    // _biometricKey, _biometricTokenKey, _biometricEmailKey intentionally kept
+    if (kDebugMode) print('TokenService: All auth data cleared');
   }
 }

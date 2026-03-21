@@ -40,6 +40,9 @@ dependencies:
   flutter_gemma: ^0.12.5
   string_similarity: ^2.1.1
   http_parser: ^4.1.2
+  local_auth: ^3.0.1
+  shake: ^3.0.0
+  light_sensor: ^3.0.2
 
 dev_dependencies:
   flutter_test:

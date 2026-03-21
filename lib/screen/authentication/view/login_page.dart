@@ -7,6 +7,7 @@ import 'package:spensr/screen/authentication/view/signup_page.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/services/auth_service.dart';
+import 'package:spensr/services/biometric_service.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/utils/my_snackbar.dart';
@@ -20,17 +21,22 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginPage> {
-  // 1. Form Key for Zod-style validation
   final _formKey = GlobalKey<FormState>();
-  
-  bool isRememberMe = false;
-  bool loading = false;
-  
-  // 2. State for Password Visibility
-  bool _obscurePassword = true;
 
-  final emailController = TextEditingController();
+  bool isRememberMe       = false;
+  bool loading            = false;
+  bool _obscurePassword   = true;
+  bool _biometricAvailable = false;
+
+  final emailController    = TextEditingController();
   final passwordController = TextEditingController();
+  final _biometricService  = BiometricService();
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBiometric();
+  }
 
   @override
   void dispose() {
@@ -39,7 +45,52 @@ class _LoginViewState extends State<LoginPage> {
     super.dispose();
   }
 
-  // --- Validation Schema (Zod logic) ---
+  Future<void> _checkBiometric() async {
+    final available = await _biometricService.isAvailable();
+    final enabled   = await TokenService.isBiometricEnabled();
+    final savedToken = await TokenService.getBiometricToken();
+    debugPrint('[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}');
+    if (mounted) {
+      setState(() => _biometricAvailable = available && enabled && savedToken != null);
+    }
+    debugPrint('[BIO] _biometricAvailable=$_biometricAvailable');
+    if (_biometricAvailable) _triggerBiometric();
+  }
+
+  Future<void> _triggerBiometric() async {
+    debugPrint('[BIO] Triggering biometric authentication...');
+    final authenticated = await _biometricService.authenticate();
+    debugPrint('[BIO] authenticated=$authenticated');
+    if (!authenticated || !mounted) return;
+
+    final savedToken = await TokenService.getBiometricToken();
+    final savedEmail = await TokenService.getBiometricEmail();
+
+    if (savedToken == null || savedEmail == null) {
+      debugPrint('[BIO] No saved biometric session found');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please login manually first to set up biometrics'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    await TokenService.save(savedToken);
+    await TokenService.saveUserEmail(savedEmail);
+
+    if (!mounted) return;
+    await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+      (route) => false,
+    );
+  }
+
   String? _validateEmail(String? value) {
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (value == null || value.trim().isEmpty) return "Email is required";
@@ -61,7 +112,7 @@ class _LoginViewState extends State<LoginPage> {
       backgroundColor: colors.backgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Form( // 3. Wrapped in Form
+          child: Form(
             key: _formKey,
             child: Column(
               children: [
@@ -84,7 +135,7 @@ class _LoginViewState extends State<LoginPage> {
                       Text(
                         "Get Started!",
                         style: TextStyle(fontSize: 16, color: Colors.white.withOpacity(0.9)),
-                      )
+                      ),
                     ],
                   ),
                 ),
@@ -109,19 +160,12 @@ class _LoginViewState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Email Field with Validation
-                      inputField(
-                        "Email Address", 
-                        emailController, 
-                        colors, 
-                        validator: _validateEmail
-                      ),
+                      inputField("Email Address", emailController, colors, validator: _validateEmail),
                       const SizedBox(height: 16),
 
-                      // Password Field with Toggle Eye and Validation
                       inputField(
-                        "Password", 
-                        passwordController, 
+                        "Password",
+                        passwordController,
                         colors,
                         obscure: _obscurePassword,
                         isPassword: true,
@@ -172,6 +216,30 @@ class _LoginViewState extends State<LoginPage> {
                         ),
                       ),
 
+                      if (_biometricAvailable) ...[
+                        const SizedBox(height: 16),
+                        GestureDetector(
+                          onTap: _triggerBiometric,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.white10,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.fingerprint, color: Colors.white, size: 22),
+                                SizedBox(width: 10),
+                                Text("Login with Biometrics", style: TextStyle(color: Colors.white, fontSize: 15)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 26),
                       const Row(
                         children: [
@@ -201,7 +269,7 @@ class _LoginViewState extends State<LoginPage> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text("Don’t have an account?", style: TextStyle(color: Colors.white70, fontSize: 14)),
+                              const Text("Don't have an account?", style: TextStyle(color: Colors.white70, fontSize: 14)),
                               const SizedBox(width: 6),
                               Text(
                                 "Signup",
@@ -210,10 +278,10 @@ class _LoginViewState extends State<LoginPage> {
                             ],
                           ),
                         ),
-                      )
+                      ),
                     ],
                   ),
-                )
+                ),
               ],
             ),
           ),
@@ -222,174 +290,177 @@ class _LoginViewState extends State<LoginPage> {
     );
   }
 
-Future<void> _handleLogin() async {
-  if (!_formKey.currentState!.validate()) return;
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => loading = true);
+    try {
+      final res = await AuthService().login(
+        emailController.text.trim(),
+        passwordController.text.trim(),
+      );
 
-  setState(() => loading = true);
+      final int statusCode       = res["status"];
+      final dynamic responseData = res["data"];
 
-  try {
-    final res = await AuthService().login(
-      emailController.text.trim(),
-      passwordController.text.trim(),
-    );
+      switch (statusCode) {
+        case 200:
+        case 201:
+          if (responseData != null && responseData["data"] != null) {
+            final token     = responseData["data"]["accessToken"];
+            final userEmail = emailController.text.trim();
+            final password  = passwordController.text.trim();
 
-    final int statusCode = res["status"];
-    final dynamic responseData = res["data"];
+            await TokenService.save(token);
+            await TokenService.saveUserEmail(userEmail);
 
-    switch (statusCode) {
-      case 200:
-      case 201:
-        if (responseData != null && responseData["data"] != null) {
-          final token = responseData["data"]["accessToken"];
-          final userEmail = emailController.text.trim();
-          final password = passwordController.text.trim();
+            final available = await _biometricService.isAvailable();
+            debugPrint('[BIO] Post-login biometric available=$available');
+            if (available && mounted) {
+              final alreadyEnabled = await TokenService.isBiometricEnabled();
+              if (!alreadyEnabled) {
+                final enable = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: Colors.black87,
+                    title: const Text("Enable Biometrics", style: TextStyle(color: Colors.white)),
+                    content: const Text(
+                      "Would you like to use fingerprint or face ID to login next time?",
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("No")),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true),  child: const Text("Yes")),
+                    ],
+                  ),
+                );
+                if (enable == true) {
+                  await TokenService.setBiometricEnabled(true);
+                  await TokenService.saveBiometricSession(token, userEmail);
+                }
+              } else {
+                await TokenService.saveBiometricSession(token, userEmail);
+              }
+            }
 
-          // 1. Save local MongoDB session
-          await TokenService.save(token);
-          await TokenService.saveUserEmail(userEmail);
+            try {
+              await FirebaseAuth.instance.signInWithEmailAndPassword(email: userEmail, password: password);
+            } catch (firebaseError) {
+              debugPrint("Firebase Sync Failed: $firebaseError");
+            }
 
-          // 2. Attempt Firebase Sync (Non-blocking)
-          try {
-            await FirebaseAuth.instance.signInWithEmailAndPassword(
-              email: userEmail,
-              password: password,
-            );
-          } catch (firebaseError) {
-            // We log this but DON'T stop the user, because MongoDB login was successful
-            debugPrint("Firebase Sync Failed (Expected if not mirrored): $firebaseError");
+            if (mounted) {
+              await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+                (route) => false,
+              );
+              GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) => debugPrint(e));
+            }
+          } else {
+            _error("Server error: Missing session data.");
           }
-
-          if (mounted) {
-            // 3. Fetch profile
-            await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-            
-            // 4. Navigate and clear stack to prevent back-navigation to login
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
-              (route) => false,
-            );
-
-            // 5. Sync FCM
-            GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) => debugPrint(e));
-          }
-        } else {
-          _error("Server error: Missing session data.");
-        }
-        break;
-
-      case 401:
-        _error("Incorrect password.");
-        passwordController.clear();
-        break;
-      case 404:
-        _error("No account found.");
-        break;
-      default:
-        _error("Login failed ($statusCode)");
+          break;
+        case 401:
+          _error("Incorrect password.");
+          passwordController.clear();
+          break;
+        case 404:
+          _error("No account found.");
+          break;
+        default:
+          _error("Login failed ($statusCode)");
+      }
+    } catch (e) {
+      debugPrint("Login Exception: $e");
+      _error("Something went wrong.");
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
-  } catch (e) {
-    debugPrint("Login Exception: $e");
-    _error("Something went wrong.");
-  } finally {
-    if (mounted) setState(() => loading = false);
   }
-}
 
   void _error(String msg) {
     if (!mounted) return;
     SnackbarUtils.showError(context, msg);
   }
 
-  // --- Google Sign In ---
+  Future<void> _signInWithGoogle() async {
+    if (loading) return;
+    setState(() => loading = true);
+    try {
+      final userCredential = await GoogleSignInService.signInWithGoogle();
+      if (userCredential == null || !mounted) return;
 
-   Future<void> _signInWithGoogle() async {
-  if (loading) return;
-  setState(() => loading = true);
-  try {
-    // 1. Sign in with Google via Firebase
-    final userCredential = await GoogleSignInService.signInWithGoogle();
-    if (userCredential == null || !mounted) return;
+      final user = userCredential.user;
+      if (user == null) return;
 
-    final user = userCredential.user;
-    if (user == null) return;
+      final userEmail = user.email;
+      if (userEmail == null) return;
 
-    final userEmail = user.email;
-    if (userEmail == null) return;
+      final firebaseIdToken = await user.getIdToken(true);
+      debugPrint('🔑 Got Firebase ID token, sending to server...');
 
-    // 2. Get fresh Firebase ID token
-    final firebaseIdToken = await user.getIdToken(true);
-    debugPrint('🔑 Got Firebase ID token, sending to server...');
+      final res = await AuthService().googleSignIn(firebaseIdToken!);
+      debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
 
-    // 3. Exchange Firebase token for YOUR server's JWT
-    final res = await AuthService().googleSignIn(firebaseIdToken!);
-debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
+      if (res["status"] == 200) {
+        final jwt = res["data"]["data"]["accessToken"];
+        if (jwt == null) {
+          _error("Server did not return a token.");
+          return;
+        }
 
-    if (res["status"] == 200) {
-      final jwt = res["data"]["data"]["accessToken"];
-      
-      if (jwt == null) {
-        _error("Server did not return a token.");
-        return;
-      }
+        await TokenService.saveGoogleSession(token: jwt, email: userEmail);
+        debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
 
-      // 4. ✅ Save YOUR server's JWT (not the Firebase token)
-      await TokenService.saveGoogleSession(
-        token: jwt,
-        email: userEmail,
-      );
-      debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
+        if (!mounted) return;
 
-      if (!mounted) return;
+        await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
 
-      // 5. Load profile and navigate
-      await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+        if (widget.isFromPremium) {
+          Navigator.pop(context, userEmail);
+        } else {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+            (route) => false,
+          );
+        }
 
-      if (widget.isFromPremium) {
-        Navigator.pop(context, userEmail);
+        GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
+          debugPrint("Non-critical FCM sync error: $e");
+        });
       } else {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
-          (route) => false,
-        );
+        debugPrint('❌ Server rejected token: ${res["data"]}');
+        _error("Google Sign In failed. Please try again.");
       }
-
-      // 6. Sync FCM token (non-blocking, best-effort)
-      GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
-        debugPrint("Non-critical FCM sync error: $e");
-      });
-
-    } else {
-      debugPrint('❌ Server rejected token: ${res["data"]}');
-      _error("Google Sign In failed. Please try again.");
+    } catch (e) {
+      debugPrint("Google Sign In Exception: $e");
+      _error("Google login failed.");
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
-
-  } catch (e) {
-    debugPrint("Google Sign In Exception: $e");
-    _error("Google login failed.");
-  } finally {
-    if (mounted) setState(() => loading = false);
   }
-} 
 
-  // --- Updated Input Field Widget ---
   Widget inputField(
-    String label, 
-    TextEditingController controller, 
-    AppColors colors, 
-    {bool obscure = false, bool isPassword = false, VoidCallback? onToggleEye, String? Function(String?)? validator}
-  ) {
+    String label,
+    TextEditingController controller,
+    AppColors colors, {
+    bool obscure = false,
+    bool isPassword = false,
+    VoidCallback? onToggleEye,
+    String? Function(String?)? validator,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 6),
-        TextFormField( // Changed to TextFormField
+        TextFormField(
           controller: controller,
           obscureText: obscure,
-          validator: validator, // Hook up validator
-          autovalidateMode: AutovalidateMode.onUserInteraction, // Zod-style instant feedback
+          validator: validator,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             filled: true,
@@ -397,13 +468,12 @@ debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
             hintText: "Enter $label",
             hintStyle: const TextStyle(color: Colors.white38),
             errorStyle: const TextStyle(color: Colors.redAccent),
-            // The Eye Icon Logic
-            suffixIcon: isPassword 
-              ? IconButton(
-                  icon: Icon(obscure ? Icons.visibility_off : Icons.visibility, color: Colors.white38),
-                  onPressed: onToggleEye,
-                )
-              : null,
+            suffixIcon: isPassword
+                ? IconButton(
+                    icon: Icon(obscure ? Icons.visibility_off : Icons.visibility, color: Colors.white38),
+                    onPressed: onToggleEye,
+                  )
+                : null,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),

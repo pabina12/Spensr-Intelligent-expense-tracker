@@ -15,7 +15,6 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:spensr/config/api_config.dart';
-import 'package:http_parser/http_parser.dart';
 
 class AccountView extends StatefulWidget {
   const AccountView({super.key});
@@ -34,7 +33,6 @@ class _AccountViewState extends State<AccountView> {
     Future.microtask(() => context.read<ProfileViewModel>().loadUserData());
   }
 
-  // ── Permission handler ──────────────────────────────────────────────────────
   Future<bool> _requestPermission(Permission permission) async {
     final status = await permission.status;
     if (status.isGranted) return true;
@@ -58,15 +56,9 @@ class _AccountViewState extends State<AccountView> {
           "This feature requires permission to access your camera or gallery. Please enable it in your device settings.",
         ),
         actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              openAppSettings();
-            },
+            onPressed: () { Navigator.of(context).pop(); openAppSettings(); },
             child: const Text('Open Settings'),
           ),
         ],
@@ -74,7 +66,6 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Upload profile picture ──────────────────────────────────────────────────
   Future<void> _uploadProfilePicture(File imageFile) async {
     setState(() => _isUploading = true);
     try {
@@ -116,23 +107,16 @@ class _AccountViewState extends State<AccountView> {
     }
   }
 
-  // ── Image picking ───────────────────────────────────────────────────────────
   Future<void> _pickFromCamera() async {
     final hasPermission = await _requestPermission(Permission.camera);
     if (!hasPermission) return;
-    final XFile? photo = await _imagePicker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 80,
-    );
+    final XFile? photo = await _imagePicker.pickImage(source: ImageSource.camera, imageQuality: 80);
     if (photo != null) await _uploadProfilePicture(File(photo.path));
   }
 
   Future<void> _pickFromGallery() async {
     try {
-      final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 80,
-      );
+      final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 80);
       if (image != null) await _uploadProfilePicture(File(image.path));
     } catch (e) {
       if (mounted) {
@@ -150,9 +134,7 @@ class _AccountViewState extends State<AccountView> {
     showModalBottomSheet(
       context: context,
       backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -162,18 +144,12 @@ class _AccountViewState extends State<AccountView> {
               ListTile(
                 leading: const Icon(Icons.camera),
                 title: const Text('Open Camera'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickFromCamera();
-                },
+                onTap: () { Navigator.pop(context); _pickFromCamera(); },
               ),
               ListTile(
                 leading: const Icon(Icons.browse_gallery),
                 title: const Text('Open Gallery'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickFromGallery();
-                },
+                onTap: () { Navigator.pop(context); _pickFromGallery(); },
               ),
             ],
           ),
@@ -188,13 +164,13 @@ class _AccountViewState extends State<AccountView> {
     final themeManager = context.watch<AppThemeManager>();
     final isDark       = themeManager.isDark;
 
-    final bgColor       = isDark ? const Color(0xFF071126) : const Color(0xFFF0F4FF);
-    final cardColor     = isDark ? const Color(0xFF0A1633) : Colors.white;
-    final titleColor    = isDark ? Colors.white : const Color(0xFF1A1D23);
-    final subtitleColor = isDark ? Colors.white38 : Colors.black38;
+    final bgColor        = isDark ? const Color(0xFF071126) : const Color(0xFFF0F4FF);
+    final cardColor      = isDark ? const Color(0xFF0A1633) : Colors.white;
+    final titleColor     = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subtitleColor  = isDark ? Colors.white38 : Colors.black38;
     final menuTextColor  = isDark ? Colors.white : const Color(0xFF1A1D23);
     final menuTrailColor = isDark ? Colors.white24 : Colors.black26;
-    final logoutBG      = isDark ? const Color(0xFF1B2544) : const Color(0xFFEEF2FF);
+    final logoutBG       = isDark ? const Color(0xFF1B2544) : const Color(0xFFEEF2FF);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -233,13 +209,7 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Profile Header ──────────────────────────────────────────────────────────
-  Widget _buildProfileHeader(
-    ProfileViewModel vm,
-    Color titleColor,
-    Color subtitleColor,
-    bool isDark,
-  ) {
+  Widget _buildProfileHeader(ProfileViewModel vm, Color titleColor, Color subtitleColor, bool isDark) {
     final Color planColor = switch (vm.planKey) {
       'trial'     => Colors.blue,
       'elite'     => Colors.purple,
@@ -267,17 +237,10 @@ class _AccountViewState extends State<AccountView> {
                   decoration: BoxDecoration(
                     color: const Color(0xFF6366F1),
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF0A1633) : Colors.white,
-                      width: 2,
-                    ),
+                    border: Border.all(color: isDark ? const Color(0xFF0A1633) : Colors.white, width: 2),
                   ),
                   child: _isUploading
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                        )
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                       : const Icon(Icons.edit, color: Colors.white, size: 14),
                 ),
               ),
@@ -285,15 +248,10 @@ class _AccountViewState extends State<AccountView> {
           ],
         ),
         const SizedBox(height: 15),
-        Text(
-          'Hey, ${vm.name}!',
-          style: TextStyle(color: titleColor, fontSize: 22, fontWeight: FontWeight.bold),
-        ),
+        Text('Hey, ${vm.name}!', style: TextStyle(color: titleColor, fontSize: 22, fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
-        if (vm.email.isNotEmpty)
-          Text(vm.email, style: TextStyle(color: subtitleColor, fontSize: 13)),
+        if (vm.email.isNotEmpty) Text(vm.email, style: TextStyle(color: subtitleColor, fontSize: 13)),
         const SizedBox(height: 10),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -307,16 +265,9 @@ class _AccountViewState extends State<AccountView> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    vm.planKey == 'none' ? Icons.lock_outline : Icons.workspace_premium,
-                    color: planColor,
-                    size: 16,
-                  ),
+                  Icon(vm.planKey == 'none' ? Icons.lock_outline : Icons.workspace_premium, color: planColor, size: 16),
                   const SizedBox(width: 6),
-                  Text(
-                    vm.planName,
-                    style: TextStyle(color: planColor, fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
+                  Text(vm.planName, style: TextStyle(color: planColor, fontSize: 13, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -329,10 +280,7 @@ class _AccountViewState extends State<AccountView> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
                 ),
-                child: Text(
-                  vm.timeLeft,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
-                ),
+                child: Text(vm.timeLeft, style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
               ),
             ],
             if (vm.planKey == 'unlimited') ...[
@@ -349,10 +297,7 @@ class _AccountViewState extends State<AccountView> {
                   children: [
                     Icon(Icons.all_inclusive, color: Colors.green, size: 13),
                     SizedBox(width: 4),
-                    Text(
-                      'Never expires',
-                      style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
+                    Text('Never expires', style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -363,16 +308,15 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Edit Profile Bottom Sheet ───────────────────────────────────────────────
   void _showEditProfileSheet(BuildContext context, ProfileViewModel vm, bool isDark) {
-    final nameController   = TextEditingController(text: vm.name);
-    final emailController  = TextEditingController(text: vm.email);
-    final phoneController  = TextEditingController();
+    final nameController  = TextEditingController(text: vm.name);
+    final emailController = TextEditingController(text: vm.email);
+    final phoneController = TextEditingController();
 
-    final sheetBG   = isDark ? const Color(0xFF0A1633) : Colors.white;
-    final inputBG   = isDark ? const Color(0xFF1A2550) : const Color(0xFFF5F7FF);
-    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
-    final hintColor = isDark ? Colors.white38 : Colors.black38;
+    final sheetBG    = isDark ? const Color(0xFF0A1633) : Colors.white;
+    final inputBG    = isDark ? const Color(0xFF1A2550) : const Color(0xFFF5F7FF);
+    final textColor  = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final hintColor  = isDark ? Colors.white38 : Colors.black38;
     final labelColor = isDark ? Colors.white60 : Colors.black54;
 
     showModalBottomSheet(
@@ -382,18 +326,10 @@ class _AccountViewState extends State<AccountView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return Container(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-              top: 24,
-              left: 24,
-              right: 24,
-            ),
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom + 20, top: 24, left: 24, right: 24),
             decoration: BoxDecoration(
               color: sheetBG,
-              borderRadius: const BorderRadius.only(
-                topLeft:  Radius.circular(28),
-                topRight: Radius.circular(28),
-              ),
+              borderRadius: const BorderRadius.only(topLeft: Radius.circular(28), topRight: Radius.circular(28)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -401,30 +337,19 @@ class _AccountViewState extends State<AccountView> {
               children: [
                 Center(
                   child: Container(
-                    width: 40,
-                    height: 4,
+                    width: 40, height: 4,
                     margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                    decoration: BoxDecoration(color: isDark ? Colors.white24 : Colors.black12, borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Edit Profile',
-                      style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: hintColor),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
+                    Text('Edit Profile', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
+                    IconButton(icon: Icon(Icons.close, color: hintColor), onPressed: () => Navigator.pop(ctx)),
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 Center(
                   child: CircleAvatar(
                     radius: 45,
@@ -433,55 +358,18 @@ class _AccountViewState extends State<AccountView> {
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                _inputField(
-                  controller: nameController,
-                  label: 'Full Name',
-                  icon: Icons.person_outline,
-                  bgColor: inputBG,
-                  textColor: textColor,
-                  hintColor: hintColor,
-                  labelColor: labelColor,
-                ),
+                _inputField(controller: nameController, label: 'Full Name', icon: Icons.person_outline, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor),
                 const SizedBox(height: 14),
-                _inputField(
-                  controller: emailController,
-                  label: 'Email Address',
-                  icon: Icons.email_outlined,
-                  bgColor: inputBG,
-                  textColor: textColor,
-                  hintColor: hintColor,
-                  labelColor: labelColor,
-                  keyboardType: TextInputType.emailAddress,
-                ),
+                _inputField(controller: emailController, label: 'Email Address', icon: Icons.email_outlined, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor, keyboardType: TextInputType.emailAddress),
                 const SizedBox(height: 14),
-                _inputField(
-                  controller: phoneController,
-                  label: 'Phone Number',
-                  icon: Icons.phone_outlined,
-                  bgColor: inputBG,
-                  textColor: textColor,
-                  hintColor: hintColor,
-                  labelColor: labelColor,
-                  keyboardType: TextInputType.phone,
-                  hint: '+977 98XXXXXXXX',
-                ),
+                _inputField(controller: phoneController, label: 'Phone Number', icon: Icons.phone_outlined, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor, keyboardType: TextInputType.phone, hint: '+977 98XXXXXXXX'),
                 const SizedBox(height: 28),
-
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      elevation: 0,
-                    ),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text(
-                      'Save Changes',
-                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
-                    ),
+                    child: const Text('Save Changes', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],
@@ -492,7 +380,6 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Input field helper ──────────────────────────────────────────────────────
   Widget _inputField({
     required TextEditingController controller,
     required String label,
@@ -528,13 +415,9 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Upgrade card ────────────────────────────────────────────────────────────
   Widget _buildUpgradeCard(BuildContext context, ProfileViewModel vm, bool isDark) {
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)),
-      ),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email))),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -544,12 +427,8 @@ class _AccountViewState extends State<AccountView> {
         child: Row(
           children: [
             Container(
-              height: 50,
-              width: 50,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF00D2FF), Color(0xFF3A7BD5)]),
-                borderRadius: BorderRadius.circular(15),
-              ),
+              height: 50, width: 50,
+              decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF00D2FF), Color(0xFF3A7BD5)]), borderRadius: BorderRadius.circular(15)),
               child: const Icon(Icons.auto_awesome, color: Colors.white),
             ),
             const SizedBox(width: 15),
@@ -557,17 +436,8 @@ class _AccountViewState extends State<AccountView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    vm.planKey == 'none' ? "Upgrade Your Plan" : "Manage Your Plan",
-                    style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF1A1D23),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    vm.planKey == 'none' ? "Unlock premium features" : "View or change your subscription",
-                    style: TextStyle(color: isDark ? Colors.white38 : Colors.black38, fontSize: 11),
-                  ),
+                  Text(vm.planKey == 'none' ? "Upgrade Your Plan" : "Manage Your Plan", style: TextStyle(color: isDark ? Colors.white : const Color(0xFF1A1D23), fontWeight: FontWeight.bold)),
+                  Text(vm.planKey == 'none' ? "Unlock premium features" : "View or change your subscription", style: TextStyle(color: isDark ? Colors.white38 : Colors.black38, fontSize: 11)),
                 ],
               ),
             ),
@@ -578,7 +448,6 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Menu section ────────────────────────────────────────────────────────────
   Widget _buildMenuSection(
     BuildContext context,
     ProfileViewModel vm,
@@ -599,14 +468,13 @@ class _AccountViewState extends State<AccountView> {
         _menuItem(Icons.notifications_active_outlined, "Notifications", Colors.orangeAccent, textColor, trailColor, () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()));
         }),
+
+        // ── Manual theme toggle ───────────────────────────────────────────────
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: Colors.cyan),
           title: Text("Theme", style: TextStyle(color: textColor, fontSize: 16)),
-          subtitle: Text(
-            isDark ? "Dark mode" : "Light mode",
-            style: TextStyle(color: subtitleColor, fontSize: 12),
-          ),
+          subtitle: Text(isDark ? "Dark mode" : "Light mode", style: TextStyle(color: subtitleColor, fontSize: 12)),
           trailing: Switch(
             value: !isDark,
             activeColor: const Color(0xFF6366F1),
@@ -614,6 +482,22 @@ class _AccountViewState extends State<AccountView> {
             thumbIcon: WidgetStateProperty.resolveWith(
               (states) => Icon(isDark ? Icons.dark_mode : Icons.light_mode, size: 14, color: Colors.white),
             ),
+          ),
+        ),
+
+        // ── Auto light mode toggle ────────────────────────────────────────────
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.light_mode, color: Colors.amber),
+          title: Text("Auto Light Mode", style: TextStyle(color: textColor, fontSize: 16)),
+          subtitle: Text(
+            themeManager.autoLight ? "Adjusts based on ambient light" : "Manual theme control",
+            style: TextStyle(color: subtitleColor, fontSize: 12),
+          ),
+          trailing: Switch(
+            value: themeManager.autoLight,
+            activeColor: const Color(0xFF6366F1),
+            onChanged: (_) => themeManager.toggleAutoLight(),
           ),
         ),
       ],
@@ -630,7 +514,6 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
-  // ── Logout button ────────────────────────────────────────────────────────────
   Widget _buildLogoutButton(BuildContext context, ProfileViewModel vm, Color bgColor, Color textColor) {
     return SizedBox(
       width: double.infinity,

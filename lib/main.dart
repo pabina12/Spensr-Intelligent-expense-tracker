@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_gemma/core/api/flutter_gemma.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shake/shake.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/onboarding/view/get_started.dart';
 import 'package:spensr/screen/splash/view/splash_view.dart';
@@ -36,7 +37,6 @@ Future<void> main() async {
   final themeManager = AppThemeManager();
   await themeManager.loadTheme();
 
-  // Startup Sync: Ensure Firebase email is in TokenService
   final currentUser = FirebaseAuth.instance.currentUser;
   if (currentUser != null && currentUser.email != null) {
     await TokenService.saveUserEmail(currentUser.email!);
@@ -60,9 +60,8 @@ class SpensrApp extends StatelessWidget {
   const SpensrApp({super.key});
 
   Future<bool> _isUserLoggedIn() async {
-    await Future.delayed(const Duration(seconds: 3)); // Splash delay
+    await Future.delayed(const Duration(seconds: 3));
     final token = await TokenService.getToken();
-    // User is logged in if we have a valid JWT from our backend
     return token != null && token.isNotEmpty;
   }
 
@@ -78,11 +77,61 @@ class SpensrApp extends StatelessWidget {
             return const SplashView();
           }
           if (snapshot.data == true) {
-            return const BottomNavigationScreen();
+            return const ShakeRefreshWrapper(child: BottomNavigationScreen());
           }
           return const GetStartedView();
         },
       ),
     );
   }
+}
+
+class ShakeRefreshWrapper extends StatefulWidget {
+  final Widget child;
+  const ShakeRefreshWrapper({super.key, required this.child});
+
+  @override
+  State<ShakeRefreshWrapper> createState() => _ShakeRefreshWrapperState();
+}
+
+class _ShakeRefreshWrapperState extends State<ShakeRefreshWrapper> {
+  ShakeDetector? _shakeDetector;
+
+  @override
+  void initState() {
+    super.initState();
+    debugPrint('[SHAKE] Initializing shake detector...');
+    _shakeDetector = ShakeDetector.autoStart(
+      onPhoneShake: (ShakeEvent event) {
+        debugPrint('[SHAKE] Shake detected! event=$event');
+        _onShake();
+      },
+      minimumShakeCount: 2,
+      shakeSlopTimeMS: 500,
+    );
+    debugPrint('[SHAKE] Detector started: $_shakeDetector');
+  }
+
+  void _onShake() {
+    if (!mounted) return;
+    debugPrint('[SHAKE] Refreshing data...');
+    context.read<ProfileViewModel>().loadUserData();
+    context.read<GetTransactionViewModel>().getSyncedTransactions();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('🔄 Refreshed!'),
+        duration: Duration(seconds: 1),
+        backgroundColor: Colors.blueAccent,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _shakeDetector?.stopListening();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
