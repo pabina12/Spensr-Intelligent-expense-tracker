@@ -34,6 +34,7 @@ dependencies:
   firebase_messaging: ^16.1.1
   flutter_local_notifications: ^20.0.0
   image_picker: ^1.1.2
+  timeago: ^3.6.1                  # ← added: "2m ago" timestamps for notifications
 
   esewa_flutter_sdk:
     path: ./external_sdk/esewa_sdk/esewa_flutter_sdk
@@ -86,4 +87,4 @@ flutter_launcher_icons:
   windows:
     generate: true
     image_path: "assets/icons/logo.png"
-    icon_size: 48
+    icon_size: 48Y

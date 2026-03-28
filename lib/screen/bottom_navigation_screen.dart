@@ -1,13 +1,13 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:spensr/screen/chart/view/chart.dart';
+// import 'package:spensr/screen/chart/view/chart.dart';
 import 'package:spensr/screen/home/view/homeview.dart';
 import 'package:spensr/screen/profile/view/profile_view.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/report/view/report.dart';
+import 'package:spensr/screen/text_transaction/view/add_transaction_view.dart';
 import 'package:spensr/screen/voice_transaction/view/record_voice_view.dart';
-import 'package:spensr/screen/voice_transaction_v1/view/record_voice.dart';
 
 @RoutePage()
 class BottomNavigationScreen extends StatefulWidget {
@@ -20,13 +20,13 @@ class BottomNavigationScreen extends StatefulWidget {
 class _BottomNavigationScreenState extends State<BottomNavigationScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    ChartView(),
-    RecordVoiceView(),
-    TransactionReportView(),
-    AccountView(),
-  ];
+  List<Widget> get _screens => [
+  const HomeScreen(),
+  const TransactionPage(),
+  const RecordVoiceView(),
+  const TransactionReportView(),
+  const AccountView(),
+];
   @override
   void initState() {
     super.initState();
@@ -62,7 +62,7 @@ class _BottomNavigationScreenState extends State<BottomNavigationScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildNavItem(Icons.home, 'HOME', 0),
-                _buildNavItem(Icons.pie_chart, 'CHART', 1),
+                _buildNavItem(Icons.money, 'TRANSACTION', 1),
                 const SizedBox(width: 60),
                 _buildNavItem(Icons.assessment, 'REPORT', 3),
                 _buildNavItem(Icons.person, 'ACCOUNT', 4),

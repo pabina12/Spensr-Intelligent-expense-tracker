@@ -83,31 +83,31 @@ class TransactionPage extends StatelessWidget {
     );
   }
 
-  static void showAddTransactionModal(
-    BuildContext context,
-    AddTransactionViewModel addViewModel,
-    GetTransactionViewModel getViewModel,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider(create: (_) => getViewModel),
-          ChangeNotifierProvider(create: (_) => addViewModel),
-        ],
-        child: Consumer2<GetTransactionViewModel, AddTransactionViewModel>(
-          builder: (context, getViewModel, addViewModel, child) {
-            return _AddTransactionSheet(
-              addViewModel: addViewModel,
-              getViewModel: getViewModel,
-            );
-          },
-        ),
+static void showAddTransactionModal(
+  BuildContext context,
+  AddTransactionViewModel addViewModel,
+  GetTransactionViewModel getViewModel,
+) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: getViewModel),  // ← .value
+        ChangeNotifierProvider.value(value: addViewModel),  // ← .value
+      ],
+      child: Consumer2<GetTransactionViewModel, AddTransactionViewModel>(
+        builder: (context, getViewModel, addViewModel, child) {
+          return _AddTransactionSheet(
+            addViewModel: addViewModel,
+            getViewModel: getViewModel,
+          );
+        },
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildContent(
     BuildContext context,
@@ -381,6 +381,21 @@ class TransactionPage extends StatelessWidget {
                 return false;
               }
             },
+            onDismissed: (direction) async {
+    if (direction == DismissDirection.endToStart) {
+      final result = await viewModel.deleteTransaction(transaction.id!);
+      if (result.success) {
+        await viewModel.getSyncedTransactions(); // ✅ refresh list
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Delete failed: ${result.message}'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  },
             background: _buildSwipeBackground(
               alignment: Alignment.centerLeft,
               color: Colors.blueAccent,
@@ -557,22 +572,26 @@ class TransactionPage extends StatelessWidget {
     addViewModel.onSignChange(transaction.isIncome ?? false);
     addViewModel.selectCategory(transaction.category ?? "");
 
-    // 2. Show the same modal sheet
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _AddTransactionSheet(
-        addViewModel: addViewModel,
-        getViewModel: getViewModel,
-      ),
-    ).then((_) {
-      // 3. Reset editing state when the sheet is closed
-      addViewModel.isEditing = false;
-      addViewModel.editingId = null;
-      addViewModel.transactionTitle.clear();
-      addViewModel.transactionAmount.clear();
-    });
+showModalBottomSheet(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  builder: (ctx) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: getViewModel),  // ← .value
+      ChangeNotifierProvider.value(value: addViewModel),  // ← .value
+    ],
+    child: _AddTransactionSheet(
+      addViewModel: addViewModel,
+      getViewModel: getViewModel,
+    ),
+  ),
+).then((_) {
+  addViewModel.isEditing = false;
+  addViewModel.editingId = null;
+  addViewModel.transactionTitle.clear();
+  addViewModel.transactionAmount.clear();
+});
   }
 }
 

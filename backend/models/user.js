@@ -13,12 +13,12 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: { type: String },
 
-    // ✅ Links Firebase Google UID to this MongoDB user
+    // ✅ Firebase Google UID — used as Firestore doc key for Google users
     firebaseUid: { type: String, default: null },
 
     authProvider: {
       type: String,
-      enum: ["email", "google", "both"], // "both" = same email used both methods
+      enum: ["email", "google", "both"],
       default: "email",
     },
 
@@ -27,28 +27,28 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
-    profileImage: { type: String, trim: true, default: "default-profile.png" }, 
+    profileImage: { type: String, trim: true, default: "default-profile.png" },
 
+    // ✅ FCM push token — synced to Firestore via updateFcmToken endpoint
     fcmToken: { type: String, default: null },
 
-    // ✅ All 4 plans + "none" for users who haven't bought anything
+    // ✅ Plan fields
     plan: {
       type: String,
       enum: ["none", "trial", "elite", "royal", "unlimited"],
       default: "none",
     },
 
-    planStartDate: { type: Date, default: null },
-    // null = never expires (unlimited plan)
-    planExpiryDate: { type: Date, default: null },
+    planStartDate:  { type: Date, default: null },
+    planExpiryDate: { type: Date, default: null }, // null = never expires (unlimited)
 
     isPremium: { type: Boolean, default: false },
 
     paymentHistory: [
       {
         transactionId: { type: String },
-        esewaRefId:    { type: String },   // eSewa's refId for verification
-        plan:          { type: String },   // which plan was purchased
+        esewaRefId:    { type: String },
+        plan:          { type: String },
         amount:        { type: Number },
         status: {
           type: String,
@@ -64,22 +64,20 @@ const userSchema = new mongoose.Schema(
 
 // ─── Virtuals ────────────────────────────────────────────────────────────────
 
-// Is the current plan still active?
 userSchema.virtual("isPlanActive").get(function () {
   if (this.plan === "none") return false;
-  if (this.planExpiryDate === null) return true; // unlimited never expires
+  if (this.planExpiryDate === null) return true;
   return new Date() < this.planExpiryDate;
 });
 
-// Seconds left on the plan (Flutter uses this to drive countdown timer)
 userSchema.virtual("secondsRemaining").get(function () {
   if (this.plan === "none") return 0;
-  if (this.planExpiryDate === null) return null; // null = unlimited
+  if (this.planExpiryDate === null) return null;
   return Math.max(0, Math.floor((this.planExpiryDate - new Date()) / 1000));
 });
 
 // ─── Pre-save hook ───────────────────────────────────────────────────────────
-// ✅ Use async pattern instead of next() callback
+
 userSchema.pre("save", async function () {
   if (this.plan === "none") {
     this.isPremium = false;
@@ -88,7 +86,6 @@ userSchema.pre("save", async function () {
   } else {
     this.isPremium = new Date() < this.planExpiryDate;
   }
-  // No next() needed with async
 });
 
 module.exports = mongoose.model("User", userSchema);

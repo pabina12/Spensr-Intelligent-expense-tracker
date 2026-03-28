@@ -141,8 +141,8 @@ class TransactionConfirmationForm extends StatelessWidget {
                   ),
                 ),
                 ...categories.map((category) {
-                  final title = category.title ?? LocalizedStrings.unnamed;
-                  final emoji = category.emoji ?? LocalizedStrings.noEmoji;
+                  final title = category.title;
+                  final emoji = category.emoji;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
                     child: CustomCategory(

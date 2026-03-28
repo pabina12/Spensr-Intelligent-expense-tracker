@@ -1,5 +1,3 @@
-import 'dart:ffi';
-
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -18,47 +16,78 @@ import 'package:spensr/theme/app_colors.dart';
 import 'package:stacked/stacked.dart';
 
 @RoutePage()
-class RecordVoiceView extends StatelessWidget {
+class RecordVoiceView extends StatefulWidget {
   final VoidCallback? onAdded;
 
   const RecordVoiceView({super.key, this.onAdded});
 
   @override
+  State<RecordVoiceView> createState() => _RecordVoiceViewState();
+}
+
+class _RecordVoiceViewState extends State<RecordVoiceView> {
+  // ── Own the ViewModels here so they are NEVER disposed by a modal/provider ──
+  late final GetTransactionViewModel _getViewModel;
+  late final AddTransactionViewModel _addViewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    _getViewModel = GetTransactionViewModel()..initialize();
+    _addViewModel = AddTransactionViewModel()..fetchCategories();
+  }
+
+  @override
+  void dispose() {
+    _getViewModel.dispose();
+    _addViewModel.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ViewModelBuilder<RecordVoiceViewModel>.reactive(
-      viewModelBuilder: () => RecordVoiceViewModel(),
-      onViewModelReady: (model) => model.initialize(),
-      builder: (context, model, child) {
-        return CustomScaffold(
-          title: null,
-          body: Scaffold(
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () {
-                TransactionPage.showAddTransactionModal(
-                  context,
-                  AddTransactionViewModel()..fetchCategories(),
-                  GetTransactionViewModel(),
-                );
-              },
-              backgroundColor: AppColors.of(context).primary,
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: Text("Add"),
-            ),
-            body: Container(
-              padding: const EdgeInsets.only(bottom: 100),
-              width: double.infinity,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: _buildBody(context, model),
+    // Expose via .value — provider does NOT take ownership / will NOT dispose
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _getViewModel),
+        ChangeNotifierProvider.value(value: _addViewModel),
+      ],
+      child: ViewModelBuilder<RecordVoiceViewModel>.reactive(
+        viewModelBuilder: () => RecordVoiceViewModel(),
+        onViewModelReady: (model) => model.initialize(),
+        builder: (context, model, child) {
+          return CustomScaffold(
+            title: null,
+            body: Scaffold(
+              floatingActionButton: FloatingActionButton.extended(
+                onPressed: () {
+                  TransactionPage.showAddTransactionModal(
+                    context,
+                    _addViewModel,
+                    _getViewModel,
+                  );
+                },
+                backgroundColor: AppColors.of(context).primary,
+                icon: const Icon(Icons.add, color: Colors.white),
+                label: const Text("Add"),
+              ),
+              body: Container(
+                padding: const EdgeInsets.only(bottom: 100),
+                width: double.infinity,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: _buildBody(context, model),
+                ),
               ),
             ),
-          ),
-          backgroundColor: Colors.transparent,
-        );
-      },
+            backgroundColor: Colors.transparent,
+          );
+        },
+      ),
     );
   }
 
+  // ── Route to the correct state widget ─────────────────────────────────────
   Widget _buildBody(BuildContext context, RecordVoiceViewModel model) {
     switch (model.state) {
       case VoiceState.idle:
@@ -74,60 +103,53 @@ class RecordVoiceView extends StatelessWidget {
     }
   }
 
+  // ── Complete state — populate existing ViewModel instead of creating new ──
   Widget _buildCompleteState(BuildContext context, RecordVoiceViewModel model) {
     final transaction = model.extraction;
 
     if (transaction == null) return _buildIdleState(context, model);
 
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          create: (_) => GetTransactionViewModel()..initialize(),
+    // ✅ Mutate the already-alive ViewModel directly — no new Provider/create:
+    _addViewModel.transactionTitle.text = transaction.title ?? '';
+    _addViewModel.transactionAmount.text =
+        transaction.amount?.toString() ?? '';
+    _addViewModel.onSignChange(transaction.isIncome ?? false);
+    _addViewModel.selectCategory(transaction.categoryTitle ?? '');
+
+    return Column(
+      key: const ValueKey('complete'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text("You said: ${model.finalText}"),
+        const Divider(height: 24),
+        Text(
+          "Amount: \$${transaction.amount?.toStringAsFixed(2) ?? ''}",
         ),
-        ChangeNotifierProvider(
-          create: (_) => AddTransactionViewModel(
-            description: transaction.title,
-            amount: transaction.amount,
-            category: transaction.categoryTitle,
-            isIncome: transaction.isIncome,
-          )..fetchCategories(),
+        Text("Title: ${transaction.title ?? ''}"),
+        if (transaction.categoryTitle != null)
+          Text("Category: ${transaction.categoryTitle}"),
+        Text(
+          "Type: ${transaction.isIncome == true ? 'Income' : 'Expense'}",
+        ),
+        const Divider(height: 24),
+        CustomGradientButton(
+          buttonLabel: "Add Transaction",
+          onPressed: () {
+            model.changeState(VoiceState.idle);
+
+            // ✅ Pass existing ViewModels — .value providers won't dispose them
+            TransactionPage.showAddTransactionModal(
+              context,
+              _addViewModel,
+              _getViewModel,
+            );
+          },
         ),
       ],
-      child: Consumer2<GetTransactionViewModel, AddTransactionViewModel>(
-        builder: (context, getViewModel, addViewModel, child) {
-          return Column(
-            key: const ValueKey('complete'),
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text("You said: ${model.finalText}"),
-              const Divider(height: 24),
-              Text("Amount: \$${transaction.amount?.toStringAsFixed(2) ?? ''}"),
-              Text("Title: ${transaction.title ?? ''}"),
-              if (transaction.categoryTitle != null)
-                Text("Category: ${transaction.categoryTitle ?? ''}"),
-              Text(
-                "Type: ${transaction.isIncome == true ? 'Income' : 'Expense'}",
-              ),
-              const Divider(height: 24),
-              CustomGradientButton(
-                buttonLabel: "Add Transaction",
-                onPressed: () {
-                  model.changeState(VoiceState.idle);
-
-                  TransactionPage.showAddTransactionModal(
-                    context,
-                    addViewModel,
-                    getViewModel,
-                  );
-                },
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 
+  // ── Idle state ─────────────────────────────────────────────────────────────
   Widget _buildIdleState(BuildContext context, RecordVoiceViewModel model) {
     return Column(
       key: const ValueKey('idle'),
@@ -160,6 +182,7 @@ class RecordVoiceView extends StatelessWidget {
     );
   }
 
+  // ── Listening state ────────────────────────────────────────────────────────
   Widget _buildListeningState(
     BuildContext context,
     RecordVoiceViewModel model,
@@ -175,7 +198,8 @@ class RecordVoiceView extends StatelessWidget {
             child: Text(
               model.partialText,
               style: titleMedium(context)?.copyWith(
-                color: AppColors.of(context).primaryText.withValues(alpha: 0.8),
+                color:
+                    AppColors.of(context).primaryText.withValues(alpha: 0.8),
               ),
               textAlign: TextAlign.center,
             ),
@@ -186,9 +210,8 @@ class RecordVoiceView extends StatelessWidget {
         xlHSpan,
         Text(
           "Listening",
-          style: titleMediumB(
-            context,
-          )?.copyWith(color: const Color(0xFF5DADF6)),
+          style: titleMediumB(context)
+              ?.copyWith(color: const Color(0xFF5DADF6)),
         ),
         sHSpan,
         Text(
@@ -202,6 +225,7 @@ class RecordVoiceView extends StatelessWidget {
     );
   }
 
+  // ── Processing state ───────────────────────────────────────────────────────
   Widget _buildProcessingState(BuildContext context) {
     return Column(
       key: const ValueKey('processing'),
@@ -221,6 +245,7 @@ class RecordVoiceView extends StatelessWidget {
     );
   }
 
+  // ── Error state ────────────────────────────────────────────────────────────
   Widget _buildErrorState(BuildContext context, RecordVoiceViewModel model) {
     return Column(
       key: const ValueKey('error'),

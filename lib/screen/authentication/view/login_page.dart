@@ -8,9 +8,11 @@ import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/services/biometric_service.dart';
+import 'package:spensr/services/notification_service.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/utils/my_snackbar.dart';
+import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 
 class LoginPage extends StatefulWidget {
   final bool isFromPremium;
@@ -81,9 +83,10 @@ class _LoginViewState extends State<LoginPage> {
 
     await TokenService.save(savedToken);
     await TokenService.saveUserEmail(savedEmail);
-
+await NotificationService.syncFcmToken();
     if (!mounted) return;
     await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+     Provider.of<NotificationViewModel>(context, listen: false).restartListening();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
@@ -312,7 +315,7 @@ class _LoginViewState extends State<LoginPage> {
 
             await TokenService.save(token);
             await TokenService.saveUserEmail(userEmail);
-
+ await NotificationService.syncFcmToken();
             final available = await _biometricService.isAvailable();
             debugPrint('[BIO] Post-login biometric available=$available');
             if (available && mounted) {
@@ -350,6 +353,7 @@ class _LoginViewState extends State<LoginPage> {
 
             if (mounted) {
               await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+               Provider.of<NotificationViewModel>(context, listen: false).restartListening();
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
@@ -412,11 +416,11 @@ class _LoginViewState extends State<LoginPage> {
 
         await TokenService.saveGoogleSession(token: jwt, email: userEmail);
         debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
-
+        await NotificationService.syncFcmToken();
         if (!mounted) return;
 
         await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-
+ Provider.of<NotificationViewModel>(context, listen: false).restartListening();
         if (widget.isFromPremium) {
           Navigator.pop(context, userEmail);
         } else {

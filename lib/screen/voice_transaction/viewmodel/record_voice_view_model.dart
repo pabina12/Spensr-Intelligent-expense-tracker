@@ -9,10 +9,8 @@ import 'package:spensr/core/services/voice_transaction/extraction/extraction_orc
 import 'package:spensr/core/services/voice_transaction/extraction/on_device_llm_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/rule_based_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';
-// import 'package:spensr/features/category/models/category.dart';
 import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/screen/category/view/add_new_categories.dart';
-import 'package:spensr/screen/text_transaction/view/add_transaction_view.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:stacked/stacked.dart';
@@ -30,10 +28,14 @@ class RecordVoiceViewModel extends BaseViewModel {
     OnDeviceLlmExtractionService(),
   );
 
+  // ── Track disposal so async callbacks don't fire after dispose() ──────────
+  bool _isDisposed = false;
+
   VoiceState _state = VoiceState.idle;
   VoiceState get state => _state;
 
   void changeState(VoiceState newState) {
+    if (_isDisposed) return;
     _state = newState;
     notifyListeners();
   }
@@ -60,18 +62,21 @@ class RecordVoiceViewModel extends BaseViewModel {
     await _speechService.initialize();
     final installed = await _orchestrator.checkModelInstalled();
     if (!installed && await _orchestrator.hasPartialDownload()) {
-      // Auto-resume interrupted download
       downloadAiModel();
     }
+    if (_isDisposed) return;
     notifyListeners();
   }
 
   Future<void> downloadAiModel() async {
+    if (_isDisposed) return;
     notifyListeners();
     try {
-      await _orchestrator.downloadModel(onProgress: (_) => notifyListeners());
+      await _orchestrator.downloadModel(onProgress: (_) {
+        if (!_isDisposed) notifyListeners();
+      });
     } catch (e) {}
-    notifyListeners();
+    if (!_isDisposed) notifyListeners();
   }
 
   List<Category> _categories = [];
@@ -82,29 +87,33 @@ class RecordVoiceViewModel extends BaseViewModel {
     setBusy(true);
     try {
       final String? userEmail = await TokenService.getUserEmail();
-      // Use .trim() to prevent hidden whitespace issues
       final cleanEmail = userEmail?.trim() ?? "";
 
       final response = await http.get(
         Uri.parse('$_baseUrl/categories?email=$cleanEmail'),
       );
 
+      // Guard: widget may have been disposed while awaiting the HTTP call
+      if (_isDisposed) return;
+
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         _categories = data.map((item) => Category.fromJson(item)).toList();
-        debugPrint(
-          'DEBUG: Found ${_categories.length} categories for $cleanEmail',
-        );
+        debugPrint('DEBUG: Found ${_categories.length} categories for $cleanEmail');
       }
     } catch (e) {
       debugPrint('Error: $e');
     } finally {
-      setBusy(false);
-      notifyListeners();
+      if (!_isDisposed) {
+        setBusy(false);
+        notifyListeners();
+      }
     }
   }
 
   Future<void> onMicPressed() async {
+    if (_isDisposed) return;
+
     if (_state == VoiceState.listening) {
       await _stopAndProcess();
       return;
@@ -114,6 +123,7 @@ class RecordVoiceViewModel extends BaseViewModel {
 
     if (!_speechService.isAvailable) {
       final available = await _speechService.initialize();
+      if (_isDisposed) return;
       if (!available) {
         _state = VoiceState.error;
         _errorMessage = "Speech recognition not available";
@@ -126,6 +136,8 @@ class RecordVoiceViewModel extends BaseViewModel {
   }
 
   Future<void> _startListening() async {
+    if (_isDisposed) return;
+
     _state = VoiceState.listening;
     _partialText = '';
     _finalText = '';
@@ -133,10 +145,13 @@ class RecordVoiceViewModel extends BaseViewModel {
 
     await _speechService.startListening(
       onResult: (text) {
+        // Guard: speech result can fire after the screen is popped
+        if (_isDisposed) return;
         _finalText = text;
         _stopAndProcess();
       },
       onPartial: (text) {
+        if (_isDisposed) return;
         _partialText = text;
         notifyListeners();
       },
@@ -144,33 +159,40 @@ class RecordVoiceViewModel extends BaseViewModel {
   }
 
   Future<ExtractedTransaction?> _stopAndProcess() async {
+    if (_isDisposed) return null;
+
     await _speechService.stopListening();
 
     if (_finalText.isEmpty) _finalText = _partialText;
     if (_finalText.isEmpty) {
+      if (_isDisposed) return null;
       _state = VoiceState.error;
       _errorMessage = "Didn't catch that. Please try again.";
       notifyListeners();
       return null;
     }
 
+    if (_isDisposed) return null;
     _state = VoiceState.processing;
     notifyListeners();
 
     try {
       _extraction = await _orchestrator.extract(_finalText, _categories);
+      if (_isDisposed) return null;
       _state = VoiceState.complete;
       notifyListeners();
     } catch (_) {
+      if (_isDisposed) return null;
       _state = VoiceState.error;
       _errorMessage = LocalizedStrings.somethingWentWrong;
     }
 
-    notifyListeners();
+    if (!_isDisposed) notifyListeners();
     return _extraction;
   }
 
   void reset() {
+    if (_isDisposed) return;
     _state = VoiceState.idle;
     _partialText = '';
     _finalText = '';
@@ -179,19 +201,32 @@ class RecordVoiceViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  void addNewCategories(BuildContext context) async {
+  /// Safe context usage — always check mounted via a passed-in mounted getter
+  /// before touching FocusScope, Navigator, or ScaffoldMessenger.
+  void addNewCategories(BuildContext context, {bool Function()? isMounted}) async {
+    // Only unfocus if the widget is still alive
+    if (isMounted != null && !isMounted()) return;
+    if (!context.mounted) return;
+
     FocusScope.of(context).unfocus();
+
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => AddNewCategories(),
     );
-    await fetchCategories();
+
+    // Re-fetch only if viewmodel hasn't been disposed in the meantime
+    if (!_isDisposed) {
+      await fetchCategories();
+    }
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _speechService.dispose();     // ← was missing: cancels any active listen
     _orchestrator.cancelDownload();
     super.dispose();
   }

@@ -15,6 +15,10 @@ const {
   resetPasswordSchema,
 } = require("../validators/auth.validator");
 
+// ── Firestore instance ────────────────────────────────────────────────────────
+const db = admin.firestore();
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const makeOtp        = () => String(Math.floor(100000 + Math.random() * 900000));
 const signToken      = (userId) =>
@@ -22,6 +26,24 @@ const signToken      = (userId) =>
 const zodError = (res, e) =>
   res.status(400).json({ errors: e.errors.map((err) => err.message) });
 
+// ── Firestore upsert helper ───────────────────────────────────────────────────
+/**
+ * Write / merge a user record into Firestore so the notification service
+ * (getUserByEmail) can always find users by email.
+ *
+ * @param {string} docId   - Firestore document ID (mongoId for email users, Firebase UID for Google users)
+ * @param {object} payload - Fields to merge into the document
+ */
+const upsertFirestoreUser = async (docId, payload) => {
+  try {
+    await db.collection("users").doc(docId).set(payload, { merge: true });
+  } catch (err) {
+    // Log but don't crash the request — Firestore sync is best-effort
+    console.error("[FIRESTORE UPSERT ERROR]", err);
+  }
+};
+
+// ── Plan info builder ─────────────────────────────────────────────────────────
 const buildPlanInfo = (user) => {
   const now = new Date();
   let isActive         = false;
@@ -52,6 +74,7 @@ const buildPlanInfo = (user) => {
 
 exports.buildPlanInfo = buildPlanInfo;
 
+// ── Signup ────────────────────────────────────────────────────────────────────
 exports.signup = async (req, res) => {
   let newUser;
   try {
@@ -75,6 +98,15 @@ exports.signup = async (req, res) => {
       isPremium:    false,
     });
 
+    // ── Write to Firestore so notification service can find user by email ──
+    await upsertFirestoreUser(newUser._id.toString(), {
+      email,
+      name,
+      fcmToken:  null,
+      mongoId:   newUser._id.toString(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
     const otp       = makeOtp();
     const otpHash   = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -86,7 +118,15 @@ exports.signup = async (req, res) => {
       await sendOtpEmail(email, otp, "signup");
     } catch (mailError) {
       console.error("[SIGNUP] Mail failed, rolling back:", mailError);
-      if (newUser) await User.deleteOne({ _id: newUser._id });
+      if (newUser) {
+        await User.deleteOne({ _id: newUser._id });
+        // Also remove the Firestore record we just created
+        await db
+          .collection("users")
+          .doc(newUser._id.toString())
+          .delete()
+          .catch(() => {});
+      }
       await Otp.deleteMany({ email, purpose: "verify" });
       return res.status(500).json({
         message: "Failed to send OTP. Please check your email and try again.",
@@ -103,6 +143,7 @@ exports.signup = async (req, res) => {
   }
 };
 
+// ── Login ─────────────────────────────────────────────────────────────────────
 exports.login = async (req, res) => {
   try {
     const parsed = loginSchema.parse(req.body);
@@ -122,6 +163,13 @@ exports.login = async (req, res) => {
 
     if (!user.isVerified)
       return res.status(403).json({ message: "Account not verified" });
+
+    // ── Upsert Firestore on every login to backfill pre-existing accounts ──
+    await upsertFirestoreUser(user._id.toString(), {
+      email:   user.email,
+      name:    user.name,
+      mongoId: user._id.toString(),
+    });
 
     const token = signToken(user._id.toString());
 
@@ -145,6 +193,7 @@ exports.login = async (req, res) => {
   }
 };
 
+// ── Google Sign-In ────────────────────────────────────────────────────────────
 exports.googleSignIn = async (req, res) => {
   try {
     const { idToken } = req.body;
@@ -175,6 +224,15 @@ exports.googleSignIn = async (req, res) => {
       if (dirty) await user.save();
     }
 
+    // ── Write to Firestore using Firebase UID as the doc key ──────────────
+    // merge:true preserves any existing fcmToken set by the Flutter client
+    await upsertFirestoreUser(decoded.uid, {
+      email,
+      name:    decoded.name || user.name || "User",
+      mongoId: user._id.toString(),
+      // Do NOT overwrite fcmToken here — Flutter sets it on first launch
+    });
+
     const accessToken = signToken(user._id.toString());
 
     return res.status(200).json({
@@ -197,6 +255,7 @@ exports.googleSignIn = async (req, res) => {
   }
 };
 
+// ── Get Profile ───────────────────────────────────────────────────────────────
 exports.getProfile = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
@@ -212,6 +271,7 @@ exports.getProfile = async (req, res, next) => {
   }
 };
 
+// ── Update FCM Token ──────────────────────────────────────────────────────────
 exports.updateFcmToken = async (req, res) => {
   try {
     const { fcmToken } = req.body;
@@ -223,11 +283,20 @@ exports.updateFcmToken = async (req, res) => {
       });
     }
 
-    await User.findByIdAndUpdate(
-      req.user.id,
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
       { fcmToken },
       { new: true }
     );
+
+    // ── Keep Firestore fcmToken in sync ───────────────────────────────────
+    // For Google users the doc key is the Firebase UID; for email users it's
+    // the MongoDB _id. We store mongoId on every doc so we can query either way,
+    // but update by whichever key we know here.
+    if (user) {
+      const docId = user.firebaseUid || user._id.toString();
+      await upsertFirestoreUser(docId, { fcmToken });
+    }
 
     res.status(200).json({
       success: true,
@@ -239,6 +308,7 @@ exports.updateFcmToken = async (req, res) => {
   }
 };
 
+// ── Upload Profile Picture ────────────────────────────────────────────────────
 exports.uploadProfilePicture = async (req, res) => {
   try {
     if (!req.file) {
@@ -279,6 +349,7 @@ exports.uploadProfilePicture = async (req, res) => {
   }
 };
 
+// ── Verify OTP ────────────────────────────────────────────────────────────────
 exports.verifyOtp = async (req, res) => {
   try {
     const parsed = verifyOtpSchema.parse(req.body);
@@ -310,6 +381,7 @@ exports.verifyOtp = async (req, res) => {
   }
 };
 
+// ── Forgot Password ───────────────────────────────────────────────────────────
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -336,6 +408,7 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
+// ── Reset Password ────────────────────────────────────────────────────────────
 exports.resetPassword = async (req, res) => {
   try {
     const parsed = resetPasswordSchema.parse(req.body);
@@ -380,6 +453,7 @@ exports.resetPassword = async (req, res) => {
   }
 };
 
+// ── Check OTP Status (debug) ──────────────────────────────────────────────────
 exports.checkOtpStatus = async (req, res) => {
   try {
     const { email } = req.query;

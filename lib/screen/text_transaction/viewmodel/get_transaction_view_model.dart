@@ -95,11 +95,12 @@ class GetTransactionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  static DateTime _getStartOfWeek(DateTime date) {
-    final dateOnly = DateTime(date.year, date.month, date.day);
-    final day = dateOnly.weekday; // Monday = 1
-    return dateOnly.subtract(Duration(days: day - 1));
-  }
+ static DateTime _getStartOfWeek(DateTime date) {
+  final local = date.toLocal(); // ✅ ensure local time
+  final dateOnly = DateTime(local.year, local.month, local.day);
+  final day = dateOnly.weekday;
+  return dateOnly.subtract(Duration(days: day - 1));
+}
 
   // --- Week Navigation ---
   void goToNextWeek() => _updateWeek(_currentWeekStart.add(const Duration(days: 7)));
@@ -195,14 +196,13 @@ Future<ApiResponse> deleteTransaction(String id) async {
     }
   }
 
-  // --- Calculations ---
-  List<TransactionModel> get filteredTransactionsForSelectedDay {
-    if (selectedDayIndex == null) return _transactions;
-    final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
-    return _transactions.where((tx) =>
-      tx.createdAt != null && _isSameDay(tx.createdAt!, selectedDate)
-    ).toList();
-  }
+ List<TransactionModel> get filteredTransactionsForSelectedDay {
+  if (selectedDayIndex == null) return _transactions;
+  final selectedDate = currentWeekStart.add(Duration(days: selectedDayIndex!));
+  return _transactions.where((tx) =>
+    tx.createdAt != null && _isSameDay(tx.createdAt!.toLocal(), selectedDate) // ✅ toLocal()
+  ).toList();
+}
 
   double get totalExpense => _sumTransactions(isIncome: false);
   double get totalIncome => _sumTransactions(isIncome: true);
@@ -219,16 +219,18 @@ Future<ApiResponse> deleteTransaction(String id) async {
   List<double> get incomeHeights => _calculateBarHeights(isIncome: true);
 
   List<double> _calculateBarHeights({required bool isIncome}) {
-    final maxAmount = _maxTransactionAmountThisWeek;
-    return List.generate(7, (index) {
-      final date = _currentWeekStart.add(Duration(days: index));
-      double dayTotal = _transactions
-          .where((tx) => tx.createdAt != null && _isSameDay(tx.createdAt!, date) && (tx.isIncome ?? false) == isIncome)
-          .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-
-      return maxAmount > 0 ? (dayTotal / maxAmount) * 100.0 : 0;
-    });
-  }
+  final maxAmount = _maxTransactionAmountThisWeek;
+  return List.generate(7, (index) {
+    final date = _currentWeekStart.add(Duration(days: index));
+    double dayTotal = _transactions
+        .where((tx) => 
+          tx.createdAt != null && 
+          _isSameDay(tx.createdAt!.toLocal(), date) && // ✅ toLocal()
+          (tx.isIncome ?? false) == isIncome)
+        .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+    return maxAmount > 0 ? (dayTotal / maxAmount) * 100.0 : 0;
+  });
+}
 
   double get _maxTransactionAmountThisWeek {
     double maxAmount = 0;
@@ -242,8 +244,13 @@ Future<ApiResponse> deleteTransaction(String id) async {
     return maxAmount > 0 ? maxAmount : 1.0;
   }
 
-  bool _isSameDay(DateTime d1, DateTime d2) =>
-      d1.year == d2.year && d1.month == d2.month && d1.day == d2.day;
+  bool _isSameDay(DateTime d1, DateTime d2) {
+  final local1 = d1.toLocal();
+  final local2 = d2.toLocal();
+  return local1.year == local2.year && 
+         local1.month == local2.month && 
+         local1.day == local2.day;
+}
 
   String get formattedWeekRange {
     final start = currentWeekStart;

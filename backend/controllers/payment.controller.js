@@ -1,9 +1,9 @@
 const axios            = require('axios');
 const User             = require('../models/user');
 const { sendNotification } = require('../utils/notification');
-const { buildPlanInfo }    = require('./auth.controller.js'); // ✅ single source of truth
+const { buildPlanInfo }    = require('./auth.controller.js'); 
 
-// ─── Plan Configuration ───────────────────────────────────────────────────────
+
 const PLAN_CONFIG = {
   trial:     { label: '7-Day Trial', days: 7,    price: 0,    free: true  },
   elite:     { label: 'Elite',       days: 30,   price: 299,  free: false },
@@ -11,17 +11,24 @@ const PLAN_CONFIG = {
   unlimited: { label: 'Unlimited',   days: null, price: 1499, free: false },
 };
 
-// ─── Helper ───────────────────────────────────────────────────────────────────
-const notifyUser = async (user, title, body) => {
-  if (!user?.fcmToken) return;
+ 
+const notifyUser = async (user, title, body, type = 'payment', metadata = {}) => {
+  if (!user) return;
   try {
-    await sendNotification({ token: user.fcmToken, title, body });
+    await sendNotification({
+      token:    user.fcmToken ?? null,
+      userId:   user.firebaseUid ?? null,  
+      type,
+      title,
+      body,
+      metadata,
+    });
   } catch (e) {
     console.warn('[FCM] Non-critical failure:', e.message);
   }
 };
 
-// ─── POST /api/payment/activate-trial ────────────────────────────────────────
+
 exports.activateTrial = async (req, res, next) => {
   try {
     const user = req.user;

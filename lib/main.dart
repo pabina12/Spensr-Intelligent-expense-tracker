@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shake/shake.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/onboarding/view/get_started.dart';
+import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 import 'package:spensr/screen/splash/view/splash_view.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
@@ -25,13 +26,14 @@ class MyHttpOverrides extends HttpOverrides {
           (X509Certificate cert, String host, int port) => true;
   }
 }
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = MyHttpOverrides();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await TokenService.fixEmailIfWrong();
   await NotificationService.initialize();
+
   FlutterGemma.initialize();
 
   final themeManager = AppThemeManager();
@@ -40,6 +42,7 @@ Future<void> main() async {
   final currentUser = FirebaseAuth.instance.currentUser;
   if (currentUser != null && currentUser.email != null) {
     await TokenService.saveUserEmail(currentUser.email!);
+    await NotificationService.syncFcmToken(); // ✅ returning user — sync token now
   }
 
   runApp(
@@ -50,6 +53,9 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => ProfileViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel()),
         ChangeNotifierProvider(create: (_) => GetTransactionViewModel()),
+        ChangeNotifierProvider(
+          create: (_) => NotificationViewModel()..startListening(),
+        ),
       ],
       child: const SpensrApp(),
     ),
@@ -70,6 +76,7 @@ class SpensrApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: context.watch<AppThemeManager>().theme,
+      
       home: FutureBuilder<bool>(
         future: _isUserLoggedIn(),
         builder: (context, snapshot) {

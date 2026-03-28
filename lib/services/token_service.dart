@@ -15,7 +15,15 @@ class TokenService {
     await prefs.setString(_tokenKey, token);
     if (kDebugMode) print('TokenService: Token saved successfully');
   }
-
+static Future<void> fixEmailIfWrong() async {
+  final prefs = await SharedPreferences.getInstance();
+  final current = prefs.getString('user_email');
+  final fixed = current?.trim().toLowerCase();
+  if (current != fixed) {
+    await prefs.setString('user_email', fixed ?? '');
+    debugPrint('📧 Email fixed: $current → $fixed');
+  }
+}
   static Future<void> save(String token) async => saveToken(token);
 
   // ── Get token ──────────────────────────────────────────────────────────────
@@ -42,18 +50,20 @@ class TokenService {
     return prefs.getBool(_verificationKey) ?? false;
   }
 
-  // ── User email ─────────────────────────────────────────────────────────────
   static Future<void> saveUserEmail(String email) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userEmailKey, email);
-    if (kDebugMode) print('TokenService: Email saved successfully: $email');
-  }
+  final prefs = await SharedPreferences.getInstance();
+  // Strip ALL whitespace and lowercase — fixes any typo from old saves
+  final normalized = email.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+  await prefs.setString('user_email', normalized);
+  debugPrint('TokenService: Email saved: $normalized');
+}
 
-  static Future<String?> getUserEmail() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_userEmailKey);
-  }
-
+static Future<String?> getUserEmail() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString('user_email')
+      ?.replaceAll(RegExp(r'\s+'), '')
+      .toLowerCase();
+}
   static Future<String?> getEmail() async => getUserEmail();
 
   // ── Biometric preference ───────────────────────────────────────────────────

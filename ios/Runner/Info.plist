@@ -6,6 +6,11 @@
 <string>We need your mic for voice transactions</string>
 <key>NSSpeechRecognitionUsageDescription</key>
 <string>We need speech recognition to convert voice to text</string>
+<key>UIBackgroundModes</key>
+<array>
+  <string>fetch</string>
+  <string>remote-notification</string>
+</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

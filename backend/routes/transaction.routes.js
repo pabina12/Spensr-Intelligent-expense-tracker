@@ -6,16 +6,11 @@ const Category = require("../models/category.model.js");
 const { protect } = require('../middleware/auth.middleware.js');
 const payment = require('../controllers/payment.controller.js');
 const categoryController = require('../controllers/categorycontroller.js');
+const transactionController = require('../controllers/transaction.controller.js');
 
 // ── PREMIUM ACTIVATION ────────────────────────────────────────────────────────
 router.post('/transactions/activate-premium', protect, payment.activatePremium);
 
-// ── CATEGORY ROUTES ───────────────────────────────────────────────────────────
-
-/**
- * ✅ FIX: Now uses the controller function which includes { email: "system" }
- * This solves the issue of only finding 2 custom categories.
- */
 router.get("/categories", categoryController.getAllCategories);
 
 // Create a new custom category
@@ -58,13 +53,10 @@ router.delete("/categories/:id", async (req, res) => {
 
 // ── TRANSACTION ROUTES ────────────────────────────────────────────────────────
 
-// Get transactions for a user
 router.get("/transactions", async (req, res) => {
   try {
     const { email } = req.query;
-    if (!email) {
-      return res.status(400).json({ message: "Email is required to fetch data" });
-    }
+    if (!email) return res.status(400).json({ message: "Email is required" });
     const cleanEmail = email.trim().toLowerCase();
     const transactions = await Transaction.find({ email: cleanEmail }).sort({ createdAt: -1 });
     res.json(transactions);
@@ -73,47 +65,47 @@ router.get("/transactions", async (req, res) => {
   }
 });
 
-// Create new transaction
-router.post("/transactions", async (req, res) => {
-  try {
-    const { title, amount, category, emoji, isIncome, email } = req.body;
-    
-    if (!email) return res.status(400).json({ message: "Email is required" });
+router.post("/transactions", transactionController.addTransaction);
 
-    const newTransaction = new Transaction({ 
-      title, 
-      amount, 
-      category, 
-      emoji, 
-      isIncome, 
-      email: email.trim().toLowerCase() 
-    });
-    
-    await newTransaction.save();
-    res.status(201).json(newTransaction);
-  } catch (error) {
-    console.error("Save Error:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
 
-// Delete a transaction
+// // Create new transaction
+// router.post("/transactions", async (req, res) => {
+//   try {
+//     const { title, amount, category, emoji, isIncome, email } = req.body;
+    
+//     if (!email) return res.status(400).json({ message: "Email is required" });
+
+//     const newTransaction = new Transaction({ 
+//       title, 
+//       amount, 
+//       category, 
+//       emoji, 
+//       isIncome, 
+//       email: email.trim().toLowerCase() 
+//     });
+    
+//     await newTransaction.save();
+//     res.status(201).json(newTransaction);
+//   } catch (error) {
+//     console.error("Save Error:", error.message);
+//     res.status(500).json({ error: error.message });
+//   }
+// });
+
 router.delete("/transactions/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const { email } = req.query;
 
-    if (!id || !email) {
-      return res.status(400).json({ message: "Transaction ID and Email are required" });
+    if (!id) {
+      return res.status(400).json({ message: "Transaction ID is required" });
     }
 
-    const deletedTransaction = await Transaction.findOneAndDelete({ 
-      _id: id, 
-      email: email.trim().toLowerCase() 
-    });
+    // ✅ Delete by ID only — email mismatch was causing 404
+    const deletedTransaction = await Transaction.findByIdAndDelete(id);
 
     if (!deletedTransaction) {
-      return res.status(404).json({ message: "Transaction not found or unauthorized" });
+      return res.status(404).json({ message: "Transaction not found" });
     }
 
     res.status(200).json({ success: true, message: "Transaction deleted successfully" });

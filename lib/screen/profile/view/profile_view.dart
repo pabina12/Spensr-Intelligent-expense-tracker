@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:spensr/screen/profile/view/Notification_screen.dart';
+import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
@@ -465,9 +466,42 @@ class _AccountViewState extends State<AccountView> {
         _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue, textColor, trailColor, () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)));
         }),
-        _menuItem(Icons.notifications_active_outlined, "Notifications", Colors.orangeAccent, textColor, trailColor, () {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()));
-        }),
+
+        // ── Notifications with unread badge ───────────────────────────────────
+        Consumer<NotificationViewModel>(
+          builder: (_, notifVm, __) => ListTile(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NotificationScreen()),
+            ),
+            leading: const Icon(Icons.notifications_active_outlined, color: Colors.orangeAccent),
+            title: Text("Notifications", style: TextStyle(color: textColor, fontSize: 16)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (notifVm.unreadCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6366F1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      notifVm.unreadCount > 9 ? '9+' : '${notifVm.unreadCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                Icon(Icons.arrow_forward_ios, color: trailColor, size: 14),
+              ],
+            ),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
 
         // ── Manual theme toggle ───────────────────────────────────────────────
         ListTile(
@@ -531,34 +565,40 @@ class _AccountViewState extends State<AccountView> {
   }
 
   void _confirmLogout(BuildContext context, ProfileViewModel vm) {
-    final isDark = context.read<AppThemeManager>().isDark;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
-        title: Text("Logout", style: TextStyle(color: isDark ? Colors.white : Colors.black)),
-        content: Text("Confirm logout from Spensr?", style: TextStyle(color: isDark ? Colors.white70 : Colors.black54)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
-          TextButton(
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              await TokenService.clear();
-              context.read<ProfileViewModel>().clearProfile();
-              context.read<TransactionService>().clearData();
-              context.read<GetTransactionViewModel>().clearTransactions();
-              if (mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                  (r) => false,
-                );
-              }
-            },
-            child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
-          ),
-        ],
-      ),
-    );
-  }
+  final isDark    = context.read<AppThemeManager>().isDark;
+  final notifVm   = context.read<NotificationViewModel>();  // ← capture here
+  final txService = context.read<TransactionService>();
+  final txVm      = context.read<GetTransactionViewModel>();
+  final profileVm = context.read<ProfileViewModel>();
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
+      title: Text("Logout", style: TextStyle(color: isDark ? Colors.white : Colors.black)),
+      content: Text("Confirm logout from Spensr?", style: TextStyle(color: isDark ? Colors.white70 : Colors.black54)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+        TextButton(
+          onPressed: () async {
+            await FirebaseAuth.instance.signOut();
+            await TokenService.clear();
+            profileVm.clearProfile();               // ← use pre-captured refs
+            txService.clearData();
+            txVm.clearTransactions();
+            notifVm.clearNotifications();
+            if (mounted) {
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                (r) => false,
+              );
+            }
+          },
+          child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
+        ),
+      ],
+    ),
+  );
+}
 }

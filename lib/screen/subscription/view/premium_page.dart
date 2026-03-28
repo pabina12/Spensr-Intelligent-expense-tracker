@@ -308,7 +308,15 @@ class _PremiumPageState extends State<PremiumPage> {
                     productPrice:    plan['priceValue'],
                     email:           widget.userEmail,
                     planName:        plan['label'],
-                    onVerifySuccess: () => _activatePremium(plan['label']),
+                    onVerifySuccess: () async {
+        
+        if (mounted) {
+          await context.read<ProfileViewModel>().refreshAfterPurchase();
+          _showSuccessDialog(
+            title: '💎 Premium Active!',
+            body:  'Your ${plan['label'].toString().toUpperCase()} plan is now active!',
+          );
+        }}
                   );
                 } catch (e) {
                   debugPrint('eSewa SDK Error: $e');

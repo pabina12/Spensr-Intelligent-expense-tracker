@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:spensr/common/ui/custom_ui_helper.dart';
-import 'package:spensr/localization/localized_strings.dart';
 import 'package:spensr/theme/app_colors.dart';
 
 class ModelDownloadWidget extends StatelessWidget {
