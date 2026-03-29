@@ -34,9 +34,9 @@ class ExtractionOrchestrator {
   Future<ExtractedTransaction> extract(
     String text,
     List<Category> categories,
+    {String language = 'en-US'}
   ) async {
-    // Tier 1: Rule-based (instant, always available)
-    final ruleResult = await _ruleBased.extract(text, categories);
+    final ruleResult = await _ruleBased.extract(text, categories, language: language);
     if (ruleResult.confidence >= _confidenceThreshold &&
         ruleResult.isComplete) {
       return ruleResult;
@@ -46,7 +46,7 @@ class ExtractionOrchestrator {
     if (_onDeviceLlm.isModelLoaded) {
       try {
         _log.d('llm-start');
-        final llmResult = await _onDeviceLlm.extract(text, categories);
+        final llmResult = await _onDeviceLlm.extract(text, categories, language: language);
         _log.d('llm-result $llmResult');
         if (llmResult.isComplete) return llmResult;
       } catch (_) {

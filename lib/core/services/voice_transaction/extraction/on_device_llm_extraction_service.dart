@@ -210,33 +210,38 @@ class OnDeviceLlmExtractionService implements TransactionExtractionService {
     }
   }
 
-  @override
-  Future<ExtractedTransaction> extract(
-    String text,
-    List<Category> categories,
-  ) async {
-    if (!_isModelLoaded) {
-      throw StateError('On-device model not loaded');
-    }
+  // AFTER
+@override
+Future<ExtractedTransaction> extract(
+  String text,
+  List<Category> categories, {
+  String language = 'en-US', // ← ADD
+}) async {
+  if (!_isModelLoaded) throw StateError('On-device model not loaded');
 
-    final categoryNames = categories
-        // ignore: unnecessary_null_comparison
-        .where((c) => c.title != null)
-        .map((c) => c.title)
-        .toList();
+  final categoryNames = categories
+      .where((c) => c.title != null)
+      .map((c) => c.title)
+      .toList();
 
-    final categoryHints = _buildCategoryHints(categoryNames);
-    final categoriesStr = categoryNames.join(', ');
+  final categoryHints = _buildCategoryHints(categoryNames);
+  final categoriesStr = categoryNames.join(', ');
 
-    final prompt =
-        'Extract the financial transaction from the text below. '
-        'Reply with ONLY a JSON object, no other text.\n'
-        'Categories: $categoriesStr. $categoryHints\n'
-        'Format: {"title":"...","amount":NUMBER,"category":"...","isIncome":BOOL}\n'
-        'isIncome is true ONLY for salary/earned/received/refund.\n'
-        'Text: "$text"';
+  // ── Language-aware prompt ──────────────────────────────────────────────
+  final langInstruction = language == 'ne-NP'
+      ? 'The text is in Nepali. Extract the transaction. '
+        'Common Nepali words: खर्च=expense, तिरें/गरें=paid/spent, '
+        'रुपैयाँ/रु=rupees, खाना=food, यातायात=transport, किनमेल=shopping. '
+        'isIncome true for: पाएँ/कमाएँ/तलब/आम्दानी.'
+      : 'The text is in English. Extract the financial transaction. ';
 
-    final model = await FlutterGemma.getActiveModel(maxTokens: 1024);
+  final prompt =
+      '$langInstruction'
+      'Reply with ONLY a JSON object, no other text.\n'
+      'Categories: $categoriesStr. $categoryHints\n'
+      'Format: {"title":"...","amount":NUMBER,"category":"...","isIncome":BOOL}\n'
+      'isIncome is true ONLY for salary/earned/received/refund.\n'
+      'Text: "$text"';    final model = await FlutterGemma.getActiveModel(maxTokens: 1024);
     final chat = await model.createChat(
       modelType: ModelType.gemmaIt,
       temperature: 0.1,

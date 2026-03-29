@@ -56,7 +56,7 @@ class TransactionService extends ChangeNotifier {
       }
 
       final response = await http.get(
-        Uri.parse('${ApiConfig.transactions}?email=$userEmail'), // ✅
+        Uri.parse('${ApiConfig.transactions}?email=$userEmail'), 
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',

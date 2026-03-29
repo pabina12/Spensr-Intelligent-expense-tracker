@@ -26,7 +26,6 @@ class RecordVoiceView extends StatefulWidget {
 }
 
 class _RecordVoiceViewState extends State<RecordVoiceView> {
-  // ── Own the ViewModels here so they are NEVER disposed by a modal/provider ──
   late final GetTransactionViewModel _getViewModel;
   late final AddTransactionViewModel _addViewModel;
 
@@ -46,7 +45,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
 
   @override
   Widget build(BuildContext context) {
-    // Expose via .value — provider does NOT take ownership / will NOT dispose
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _getViewModel),
@@ -87,7 +85,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     );
   }
 
-  // ── Route to the correct state widget ─────────────────────────────────────
   Widget _buildBody(BuildContext context, RecordVoiceViewModel model) {
     switch (model.state) {
       case VoiceState.idle:
@@ -103,18 +100,18 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     }
   }
 
-  // ── Complete state — populate existing ViewModel instead of creating new ──
+  // ── Complete state ─────────────────────────────────────────────────────────
   Widget _buildCompleteState(BuildContext context, RecordVoiceViewModel model) {
     final transaction = model.extraction;
 
     if (transaction == null) return _buildIdleState(context, model);
 
-    // ✅ Mutate the already-alive ViewModel directly — no new Provider/create:
     _addViewModel.transactionTitle.text = transaction.title ?? '';
-    _addViewModel.transactionAmount.text =
-        transaction.amount?.toString() ?? '';
+    _addViewModel.transactionAmount.text = transaction.amount?.toString() ?? '';
     _addViewModel.onSignChange(transaction.isIncome ?? false);
     _addViewModel.selectCategory(transaction.categoryTitle ?? '');
+
+    final currencySymbol = model.isNepali ? 'रु' : '\$';
 
     return Column(
       key: const ValueKey('complete'),
@@ -122,9 +119,7 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
       children: [
         Text("You said: ${model.finalText}"),
         const Divider(height: 24),
-        Text(
-          "Amount: \$${transaction.amount?.toStringAsFixed(2) ?? ''}",
-        ),
+        Text("Amount: $currencySymbol${transaction.amount?.toStringAsFixed(2) ?? ''}"),
         Text("Title: ${transaction.title ?? ''}"),
         if (transaction.categoryTitle != null)
           Text("Category: ${transaction.categoryTitle}"),
@@ -136,8 +131,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
           buttonLabel: "Add Transaction",
           onPressed: () {
             model.changeState(VoiceState.idle);
-
-            // ✅ Pass existing ViewModels — .value providers won't dispose them
             TransactionPage.showAddTransactionModal(
               context,
               _addViewModel,
@@ -156,20 +149,67 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(flex: 2),
+
+        // ── Language toggle ──────────────────────────────────────────────────
+        GestureDetector(
+          onTap: model.toggleLanguage,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                color: AppColors.of(context).primary,
+                width: 1.2,
+              ),
+              color: AppColors.of(context).primary.withValues(alpha: 0.08),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  model.isNepali ? '🇳🇵' : '🇬🇧',
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  model.isNepali ? 'नेपाली' : 'English',
+                  style: bodyMedium(context)?.copyWith(
+                    color: AppColors.of(context).primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.swap_horiz_rounded,
+                  color: AppColors.of(context).primary,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        xlHSpan,
         VoiceListeningIndicator(isListening: false, onTap: model.onMicPressed),
         xlHSpan,
         Text("Tap to Speak", style: titleMediumB(context)),
         sHSpan,
+
+        // ── Dynamic hint text based on selected language ─────────────────────
         Padding(
           padding: xlXPadding,
           child: Text(
-            "Try saying: 'I spent \$10 on groceries'",
+            model.isNepali
+                ? '"मैले खानामा ५०० रुपैयाँ खर्च गरें"'
+                : '"I spent \$10 on groceries"',
             style: bodySmall(context)?.copyWith(
               color: AppColors.of(context).primaryText.withValues(alpha: 0.5),
             ),
             textAlign: TextAlign.center,
           ),
         ),
+
         xlHSpan,
         ModelDownloadWidget(
           isModelLoaded: model.isModelLoaded,
@@ -198,8 +238,7 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
             child: Text(
               model.partialText,
               style: titleMedium(context)?.copyWith(
-                color:
-                    AppColors.of(context).primaryText.withValues(alpha: 0.8),
+                color: AppColors.of(context).primaryText.withValues(alpha: 0.8),
               ),
               textAlign: TextAlign.center,
             ),
@@ -210,8 +249,16 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
         xlHSpan,
         Text(
           "Listening",
-          style: titleMediumB(context)
-              ?.copyWith(color: const Color(0xFF5DADF6)),
+          style: titleMediumB(context)?.copyWith(color: const Color(0xFF5DADF6)),
+        ),
+        sHSpan,
+
+        // ── Show active language while listening ─────────────────────────────
+        Text(
+          model.isNepali ? '🇳🇵 नेपालीमा बोल्नुस्' : '🇬🇧 Speak in English',
+          style: bodySmall(context)?.copyWith(
+            color: AppColors.of(context).primaryText.withValues(alpha: 0.4),
+          ),
         ),
         sHSpan,
         Text(

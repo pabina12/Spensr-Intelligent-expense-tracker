@@ -28,8 +28,21 @@ class RecordVoiceViewModel extends BaseViewModel {
     OnDeviceLlmExtractionService(),
   );
 
-  // ── Track disposal so async callbacks don't fire after dispose() ──────────
   bool _isDisposed = false;
+
+  // ── Language state — MUST be inside the class ──────────────────────────────
+  bool _isNepali = false;
+  bool get isNepali => _isNepali;
+
+  String _activeLocale = 'en-US';
+  String get activeLocale => _activeLocale;
+
+  void toggleLanguage() {
+    _isNepali = !_isNepali;
+    _activeLocale = _isNepali ? 'ne-NP' : 'en-US';
+    notifyListeners();
+  }
+  // ──────────────────────────────────────────────────────────────────────────
 
   VoiceState _state = VoiceState.idle;
   VoiceState get state => _state;
@@ -52,7 +65,6 @@ class RecordVoiceViewModel extends BaseViewModel {
   ExtractedTransaction? _extraction;
   ExtractedTransaction? get extraction => _extraction;
 
-  // AI model state
   bool get isModelLoaded => _orchestrator.isModelLoaded;
   bool get isDownloading => _orchestrator.isDownloading;
   double get downloadProgress => _orchestrator.downloadProgress;
@@ -93,7 +105,6 @@ class RecordVoiceViewModel extends BaseViewModel {
         Uri.parse('$_baseUrl/categories?email=$cleanEmail'),
       );
 
-      // Guard: widget may have been disposed while awaiting the HTTP call
       if (_isDisposed) return;
 
       if (response.statusCode == 200) {
@@ -138,14 +149,17 @@ class RecordVoiceViewModel extends BaseViewModel {
   Future<void> _startListening() async {
     if (_isDisposed) return;
 
+    final localeId = _isNepali ? 'ne-NP' : 'en-US';
+    _activeLocale = localeId;
+
     _state = VoiceState.listening;
     _partialText = '';
     _finalText = '';
     notifyListeners();
 
     await _speechService.startListening(
+      localeId: localeId,
       onResult: (text) {
-        // Guard: speech result can fire after the screen is popped
         if (_isDisposed) return;
         _finalText = text;
         _stopAndProcess();
@@ -177,7 +191,12 @@ class RecordVoiceViewModel extends BaseViewModel {
     notifyListeners();
 
     try {
-      _extraction = await _orchestrator.extract(_finalText, _categories);
+      final language = _isNepali ? 'ne-NP' : 'en-US';
+      _extraction = await _orchestrator.extract(
+        _finalText,
+        _categories,
+        language: language,
+      );
       if (_isDisposed) return null;
       _state = VoiceState.complete;
       notifyListeners();
@@ -201,10 +220,7 @@ class RecordVoiceViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Safe context usage — always check mounted via a passed-in mounted getter
-  /// before touching FocusScope, Navigator, or ScaffoldMessenger.
   void addNewCategories(BuildContext context, {bool Function()? isMounted}) async {
-    // Only unfocus if the widget is still alive
     if (isMounted != null && !isMounted()) return;
     if (!context.mounted) return;
 
@@ -217,7 +233,6 @@ class RecordVoiceViewModel extends BaseViewModel {
       builder: (context) => AddNewCategories(),
     );
 
-    // Re-fetch only if viewmodel hasn't been disposed in the meantime
     if (!_isDisposed) {
       await fetchCategories();
     }
@@ -226,7 +241,7 @@ class RecordVoiceViewModel extends BaseViewModel {
   @override
   void dispose() {
     _isDisposed = true;
-    _speechService.dispose();     // ← was missing: cancels any active listen
+    _speechService.dispose();
     _orchestrator.cancelDownload();
     super.dispose();
   }
@@ -247,10 +262,15 @@ class SpeechService {
     return _isAvailable;
   }
 
+  Future<List<LocaleName>> getAvailableLocales() async {
+    return await _speech.locales();
+  }
+
   Future<void> startListening({
     required void Function(String finalResult) onResult,
     void Function(String partial)? onPartial,
     void Function()? onDone,
+    String? localeId,
   }) async {
     if (!_isAvailable) return;
 
@@ -264,6 +284,7 @@ class SpeechService {
       },
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 3),
+      localeId: localeId,
       listenOptions: SpeechListenOptions(
         listenMode: ListenMode.dictation,
         cancelOnError: true,

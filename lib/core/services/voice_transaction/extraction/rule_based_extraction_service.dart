@@ -1,4 +1,4 @@
-// ignore: depend_on_referenced_packages
+
 import 'package:injectable/injectable.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/transaction_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';
@@ -35,6 +35,27 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     'freelance',
   ];
 
+  // ── Nepali keyword lists (Devanagari) ─────────────────────────────────────
+  static const _nepaliExpenseKeywords = [
+    'खर्च',   
+    'तिरें',  
+    'किनें',  
+    'लिएँ',   
+    'गरें',   
+    'खाएँ',   
+    'किनमेल', 
+  ];
+
+  static const _nepaliIncomeKeywords = [
+    'पाएँ',     
+    'कमाएँ',   
+    'तलब',     
+    'आम्दानी', 
+    'बोनस',    
+    'जम्मा',   
+    'फिर्ता',  
+  ];
+
   static const _noiseWords = [
     'on',
     'for',
@@ -58,8 +79,9 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     'yesterday',
   ];
 
+  // Matches currency symbols, digits, and common currency words including NPR/रु
   static final _amountRegex = RegExp(
-    r'(?:[\$₹£€¥])\s*(\d+[\.,]?\d*)|(\d+[\.,]?\d*)\s*(?:dollars?|rupees?|rs\.?|npr|usd|gbp|eur|bucks?)?',
+    r'(?:[\$₹£€¥रु])\s*(\d+[\.,]?\d*)|(\d+[\.,]?\d*)\s*(?:dollars?|rupees?|rs\.?|npr|usd|gbp|eur|bucks?|रुपैयाँ|रु\.?)?',
     caseSensitive: false,
   );
 
@@ -69,10 +91,20 @@ class RuleBasedExtractionService implements TransactionExtractionService {
   @override
   Future<ExtractedTransaction> extract(
     String text,
-    List<Category> categories,
-  ) async {
+    List<Category> categories, {
+    String language = 'en-US', // ← NEW
+  }) async {
     final lowerText = text.toLowerCase().trim();
     double confidence = 0.0;
+
+    // ── Pick keyword lists based on detected language ──────────────────────
+    final expenseKw = language == 'ne-NP'
+        ? [..._expenseKeywords, ..._nepaliExpenseKeywords]
+        : _expenseKeywords;
+
+    final incomeKw = language == 'ne-NP'
+        ? [..._incomeKeywords, ..._nepaliIncomeKeywords]
+        : _incomeKeywords;
 
     // 1. Extract amount
     final amountResult = _extractAmount(lowerText);
@@ -80,7 +112,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     if (amount != null) confidence += 0.35;
 
     // 2. Detect income/expense
-    final typeResult = _detectTransactionType(lowerText);
+    final typeResult = _detectTransactionType(lowerText, incomeKw, expenseKw);
     final isIncome = typeResult.isIncome;
     if (typeResult.hasKeyword) confidence += 0.2;
 
@@ -118,16 +150,23 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     return _AmountResult(amount, match.group(0) ?? '');
   }
 
-  _TypeResult _detectTransactionType(String text) {
+  // ── Now accepts dynamic keyword lists ─────────────────────────────────────
+  _TypeResult _detectTransactionType(
+    String text,
+    List<String> incomeKeywords,
+    List<String> expenseKeywords,
+  ) {
     final matchedKeywords = <String>[];
 
-    // Check multi-word phrases first
-    for (final keyword in _incomeKeywords) {
+    // Check income keywords first (multi-word phrases included)
+    for (final keyword in incomeKeywords) {
       if (text.contains(keyword)) {
         return _TypeResult(true, true, [keyword]);
       }
     }
-    for (final keyword in _expenseKeywords) {
+
+    // Check expense keywords
+    for (final keyword in expenseKeywords) {
       if (text.contains(keyword)) {
         matchedKeywords.add(keyword);
       }
@@ -176,12 +215,12 @@ class RuleBasedExtractionService implements TransactionExtractionService {
       final catTitle = category.title?.toLowerCase();
       if (catTitle == null) continue;
 
-      // Check exact substring match first
+      // Exact substring match first
       if (text.contains(catTitle)) {
         return _CategoryResult(category.title, 1.0, catTitle);
       }
 
-      // Then fuzzy match individual tokens
+      // Fuzzy match individual tokens
       for (final token in tokens) {
         final score = StringSimilarity.compareTwoStrings(token, catTitle);
         if (score > bestScore && score >= 0.4) {
@@ -206,10 +245,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
         .where((w) => w.length > 1 && !_noiseWords.contains(w))
         .toList();
 
-    if (words.isEmpty) {
-      // Fall back to category token as title
-      return categoryToken;
-    }
+    if (words.isEmpty) return categoryToken;
 
     return words.join(' ').trim();
   }
