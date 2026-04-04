@@ -209,8 +209,6 @@ class _SignupViewState extends State<SignupPage> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           circleIconButton(Icons.g_mobiledata, colors, onPressed: _signInWithGoogle),
-                          const SizedBox(width: 24),
-                          circleIconButton(Icons.apple, colors, onPressed: signInWithApple),
                         ],
                       ),
                       const SizedBox(height: 26),
@@ -295,11 +293,7 @@ class _SignupViewState extends State<SignupPage> {
     );
   }
 
-  Future<void> signInWithApple() async {
-    try {} catch (e) {
-      debugPrint("Apple Error: $e");
-    }
-  }
+ 
 
   Future<void> _signInWithGoogle() async {
     try {

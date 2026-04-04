@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_gemma/core/api/flutter_gemma.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shake/shake.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/onboarding/view/get_started.dart';
 import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
@@ -26,6 +25,7 @@ class MyHttpOverrides extends HttpOverrides {
           (X509Certificate cert, String host, int port) => true;
   }
 }
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = MyHttpOverrides();
@@ -76,7 +76,6 @@ class SpensrApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: context.watch<AppThemeManager>().theme,
-      
       home: FutureBuilder<bool>(
         future: _isUserLoggedIn(),
         builder: (context, snapshot) {
@@ -84,61 +83,11 @@ class SpensrApp extends StatelessWidget {
             return const SplashView();
           }
           if (snapshot.data == true) {
-            return const ShakeRefreshWrapper(child: BottomNavigationScreen());
+            return const BottomNavigationScreen();
           }
           return const GetStartedView();
         },
       ),
     );
   }
-}
-
-class ShakeRefreshWrapper extends StatefulWidget {
-  final Widget child;
-  const ShakeRefreshWrapper({super.key, required this.child});
-
-  @override
-  State<ShakeRefreshWrapper> createState() => _ShakeRefreshWrapperState();
-}
-
-class _ShakeRefreshWrapperState extends State<ShakeRefreshWrapper> {
-  ShakeDetector? _shakeDetector;
-
-  @override
-  void initState() {
-    super.initState();
-    debugPrint('[SHAKE] Initializing shake detector...');
-    _shakeDetector = ShakeDetector.autoStart(
-      onPhoneShake: (ShakeEvent event) {
-        debugPrint('[SHAKE] Shake detected! event=$event');
-        _onShake();
-      },
-      minimumShakeCount: 2,
-      shakeSlopTimeMS: 500,
-    );
-    debugPrint('[SHAKE] Detector started: $_shakeDetector');
-  }
-
-  void _onShake() {
-    if (!mounted) return;
-    debugPrint('[SHAKE] Refreshing data...');
-    context.read<ProfileViewModel>().loadUserData();
-    context.read<GetTransactionViewModel>().getSyncedTransactions();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('🔄 Refreshed!'),
-        duration: Duration(seconds: 1),
-        backgroundColor: Colors.blueAccent,
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _shakeDetector?.stopListening();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
