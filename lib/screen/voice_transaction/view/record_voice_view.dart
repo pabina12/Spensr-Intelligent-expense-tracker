@@ -100,7 +100,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     }
   }
 
-  // ── Complete state ─────────────────────────────────────────────────────────
   Widget _buildCompleteState(BuildContext context, RecordVoiceViewModel model) {
     final transaction = model.extraction;
 
@@ -123,34 +122,56 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
         Text("Title: ${transaction.title ?? ''}"),
         if (transaction.categoryTitle != null)
           Text("Category: ${transaction.categoryTitle}"),
-        Text(
-          "Type: ${transaction.isIncome == true ? 'Income' : 'Expense'}",
-        ),
+        Text("Type: ${transaction.isIncome == true ? 'Income' : 'Expense'}"),
         const Divider(height: 24),
-        CustomGradientButton(
-          buttonLabel: "Add Transaction",
-          onPressed: () {
-            model.changeState(VoiceState.idle);
-            TransactionPage.showAddTransactionModal(
-              context,
-              _addViewModel,
-              _getViewModel,
-            );
-          },
+        Padding(
+          padding: lXPadding,
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => model.changeState(VoiceState.idle),
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(
+                        color: AppColors.of(context).primaryText.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Center(
+                      child: Text("Cancel", style: bodyMediumB(context)),
+                    ),
+                  ),
+                ),
+              ),
+              mWSpan,
+              Expanded(
+                child: CustomGradientButton(
+                  buttonLabel: "Add Transaction",
+                  onPressed: () {
+                    model.changeState(VoiceState.idle);
+                    TransactionPage.showAddTransactionModal(
+                      context,
+                      _addViewModel,
+                      _getViewModel,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  // ── Idle state ─────────────────────────────────────────────────────────────
   Widget _buildIdleState(BuildContext context, RecordVoiceViewModel model) {
     return Column(
       key: const ValueKey('idle'),
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Spacer(flex: 2),
-
-        // ── Language toggle ──────────────────────────────────────────────────
         GestureDetector(
           onTap: model.toggleLanguage,
           child: AnimatedContainer(
@@ -189,14 +210,11 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
             ),
           ),
         ),
-
         xlHSpan,
         VoiceListeningIndicator(isListening: false, onTap: model.onMicPressed),
         xlHSpan,
         Text("Tap to Speak", style: titleMediumB(context)),
         sHSpan,
-
-        // ── Dynamic hint text based on selected language ─────────────────────
         Padding(
           padding: xlXPadding,
           child: Text(
@@ -209,7 +227,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
             textAlign: TextAlign.center,
           ),
         ),
-
         xlHSpan,
         ModelDownloadWidget(
           isModelLoaded: model.isModelLoaded,
@@ -222,11 +239,7 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     );
   }
 
-  // ── Listening state ────────────────────────────────────────────────────────
-  Widget _buildListeningState(
-    BuildContext context,
-    RecordVoiceViewModel model,
-  ) {
+  Widget _buildListeningState(BuildContext context, RecordVoiceViewModel model) {
     return Column(
       key: const ValueKey('listening'),
       mainAxisAlignment: MainAxisAlignment.center,
@@ -252,8 +265,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
           style: titleMediumB(context)?.copyWith(color: const Color(0xFF5DADF6)),
         ),
         sHSpan,
-
-        // ── Show active language while listening ─────────────────────────────
         Text(
           model.isNepali ? '🇳🇵 नेपालीमा बोल्नुस्' : '🇬🇧 Speak in English',
           style: bodySmall(context)?.copyWith(
@@ -272,7 +283,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     );
   }
 
-  // ── Processing state ───────────────────────────────────────────────────────
   Widget _buildProcessingState(BuildContext context) {
     return Column(
       key: const ValueKey('processing'),
@@ -292,7 +302,6 @@ class _RecordVoiceViewState extends State<RecordVoiceView> {
     );
   }
 
-  // ── Error state ────────────────────────────────────────────────────────────
   Widget _buildErrorState(BuildContext context, RecordVoiceViewModel model) {
     return Column(
       key: const ValueKey('error'),

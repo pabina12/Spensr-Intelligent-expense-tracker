@@ -3,7 +3,7 @@ import 'dart:io';
 class ApiConfig {
   // ── Base URL — auto switches between emulator and physical device ──────────
   static const String _emulatorUrl = 'http://10.0.2.2:5000';
-  static const String _deviceUrl   = 'http://192.168.1.73:5000';
+  static const String _deviceUrl   = 'http://192.168.1.124:5000';
 
   static String get baseUrl {
     try {
@@ -23,6 +23,7 @@ class ApiConfig {
   static String get googleAuth     => '$baseUrl/api/auth/google';
   static String get verifyOtp      => '$baseUrl/api/auth/verify-otp';
   static String get profile        => '$baseUrl/api/auth/profile';
+  static String get updateProfile => '$baseUrl/api/auth/update-profile';
   static String get updateFcmToken => '$baseUrl/api/auth/fcm-token';
   static String get uploadProfilePicture => '$baseUrl/api/auth/upload-profile-picture';
   static String get forgotPassword => '$baseUrl/api/auth/forgot-password';

@@ -245,8 +245,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-
-              // ── Time + unread dot ───────────────────────────────────────────
+              
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

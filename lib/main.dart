@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
 import 'package:spensr/screen/onboarding/view/get_started.dart';
+import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
 import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 import 'package:spensr/screen/splash/view/splash_view.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
@@ -42,7 +43,7 @@ Future<void> main() async {
   final currentUser = FirebaseAuth.instance.currentUser;
   if (currentUser != null && currentUser.email != null) {
     await TokenService.saveUserEmail(currentUser.email!);
-    await NotificationService.syncFcmToken(); // ✅ returning user — sync token now
+    await NotificationService.syncFcmToken(); 
   }
 
   runApp(
@@ -85,7 +86,7 @@ class SpensrApp extends StatelessWidget {
           if (snapshot.data == true) {
             return const BottomNavigationScreen();
           }
-          return const GetStartedView();
+          return const OnboardingView();
         },
       ),
     );

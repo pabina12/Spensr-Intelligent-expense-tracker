@@ -79,7 +79,6 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     'yesterday',
   ];
 
-  // Matches currency symbols, digits, and common currency words including NPR/रु
   static final _amountRegex = RegExp(
     r'(?:[\$₹£€¥रु])\s*(\d+[\.,]?\d*)|(\d+[\.,]?\d*)\s*(?:dollars?|rupees?|rs\.?|npr|usd|gbp|eur|bucks?|रुपैयाँ|रु\.?)?',
     caseSensitive: false,

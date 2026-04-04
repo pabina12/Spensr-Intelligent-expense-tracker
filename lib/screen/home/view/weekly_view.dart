@@ -11,34 +11,31 @@ class WeeklyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final transactionService = Provider.of<TransactionService>(context);
-    
-    // Get current week range (Monday to Sunday)
+
     final now = DateTime.now();
     final weekStart = now.subtract(Duration(days: now.weekday - 1));
     final weekEnd = weekStart.add(const Duration(days: 6));
-    
-    // Filter transactions for this specific week
+
     final weeklyTransactions = transactionService.getTransactionsForDateRange(
       DateTime(weekStart.year, weekStart.month, weekStart.day),
       DateTime(weekEnd.year, weekEnd.month, weekEnd.day, 23, 59, 59),
     );
-    
+
     final weeklyExpense = weeklyTransactions
         .where((tx) => !(tx.isIncome ?? false))
         .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-    
+
     final weeklyIncome = weeklyTransactions
         .where((tx) => tx.isIncome ?? false)
         .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-    
+
     final weeklyChartData = _generateWeeklyChartData(transactionService);
-    
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Summary Row (Income/Expense)
           Row(
             children: [
               Expanded(child: _buildSummaryCard("Expense", weeklyExpense, Colors.red, colors)),
@@ -49,14 +46,10 @@ class WeeklyView extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // Net Total Card
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colors.containerBG,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -76,30 +69,26 @@ class WeeklyView extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // Weekly Chart Card
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colors.containerBG,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
             child: _buildWeeklyChart(weeklyChartData, colors),
           ),
 
           const SizedBox(height: 24),
 
-          // Activity Header
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Recent Activity", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.primaryText)),
-              Text("${weeklyTransactions.length} items", style: TextStyle(fontSize: 14, color: colors.disabledText)),
+              Text("Recent Activity",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.primaryText)),
+              Text("${weeklyTransactions.length} items",
+                  style: TextStyle(fontSize: 14, color: colors.disabledText)),
             ],
           ),
 
           const SizedBox(height: 16),
 
-          // List of Transactions
           if (transactionService.isLoading)
             const Center(child: CircularProgressIndicator())
           else if (weeklyTransactions.isEmpty)
@@ -109,9 +98,8 @@ class WeeklyView extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: weeklyTransactions.length > 10 ? 10 : weeklyTransactions.length,
-              itemBuilder: (context, index) {
-                return _buildTransactionItem(weeklyTransactions[index], colors);
-              },
+              itemBuilder: (context, index) =>
+                  _buildTransactionItem(weeklyTransactions[index], colors),
             ),
         ],
       ),
@@ -138,35 +126,79 @@ class WeeklyView extends StatelessWidget {
     );
   }
 
-  Widget _buildWeeklyChart(Map<String, double> chartData, AppColors colors) {
-    // Determine the highest value to scale bars correctly
-    final maxVal = chartData.values.fold(0.0, (max, v) => v > max ? v : max);
+  Widget _buildWeeklyChart(Map<String, Map<String, double>> chartData, AppColors colors) {
+    final allValues = chartData.values.expand((m) => m.values);
+    final maxVal = allValues.isEmpty ? 100.0 : allValues.reduce((a, b) => a > b ? a : b);
     final displayMax = maxVal == 0 ? 100.0 : maxVal;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text("Spending Trend", style: TextStyle(color: colors.primaryText, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 4),
+            Text("Expense", style: TextStyle(fontSize: 11, color: colors.disabledText)),
+            const SizedBox(width: 12),
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 4),
+            Text("Income", style: TextStyle(fontSize: 11, color: colors.disabledText)),
+          ],
+        ),
+        const SizedBox(height: 16),
         SizedBox(
           height: 150,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: chartData.entries.map((entry) {
-              final barHeight = (entry.value / displayMax) * 100;
+              final expense = entry.value['expense'] ?? 0;
+              final income = entry.value['income'] ?? 0;
+              final expenseHeight = (expense / displayMax * 100).clamp(expense > 0 ? 4.0 : 0.0, 100.0);
+              final incomeHeight = (income / displayMax * 100).clamp(income > 0 ? 4.0 : 0.0, 100.0);
+
               return Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text("\$${entry.value.toInt()}", style: TextStyle(fontSize: 10, color: colors.disabledText)),
-                  const SizedBox(height: 4),
-                  Container(
-                    width: 20,
-                    height: barHeight.clamp(4.0, 100.0), // Ensure bar is visible even if small
-                    decoration: BoxDecoration(
-                      color: entry.value > 0 ? colors.primary : colors.disabledText.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text("\$${expense.toInt()}",
+                              style: TextStyle(fontSize: 8, color: colors.disabledText)),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 12,
+                            height: expenseHeight,
+                            decoration: BoxDecoration(
+                              color: expense > 0 ? Colors.red : colors.disabledText.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 3),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text("\$${income.toInt()}",
+                              style: TextStyle(fontSize: 8, color: colors.disabledText)),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 12,
+                            height: incomeHeight,
+                            decoration: BoxDecoration(
+                              color: income > 0 ? Colors.green : colors.disabledText.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Text(entry.key, style: TextStyle(fontSize: 12, color: colors.disabledText)),
@@ -178,10 +210,11 @@ class WeeklyView extends StatelessWidget {
       ],
     );
   }
+
   Widget _buildTransactionItem(dynamic tx, AppColors colors) {
     final isIncome = tx.isIncome ?? false;
     final color = isIncome ? Colors.green : Colors.red;
-    
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -197,8 +230,10 @@ class WeeklyView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tx.title ?? 'Unknown', style: TextStyle(fontWeight: FontWeight.w500, color: colors.primaryText)),
-                Text(tx.category ?? 'General', style: TextStyle(fontSize: 12, color: colors.disabledText)),
+                Text(tx.title ?? 'Unknown',
+                    style: TextStyle(fontWeight: FontWeight.w500, color: colors.primaryText)),
+                Text(tx.category ?? 'General',
+                    style: TextStyle(fontSize: 12, color: colors.disabledText)),
               ],
             ),
           ),
@@ -215,23 +250,34 @@ class WeeklyView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Text("No transactions recorded this week.", style: TextStyle(color: colors.disabledText)),
+        child: Text("No transactions recorded this week.",
+            style: TextStyle(color: colors.disabledText)),
       ),
     );
   }
 
-  Map<String, double> _generateWeeklyChartData(TransactionService service) {
+  Map<String, Map<String, double>> _generateWeeklyChartData(TransactionService service) {
     final now = DateTime.now();
-    final chartData = <String, double>{};
-    // Ensure we show the last 7 days leading up to today
+    final chartData = <String, Map<String, double>>{};
+
     for (int i = 6; i >= 0; i--) {
       final date = now.subtract(Duration(days: i));
       final dayTransactions = service.getTransactionsForDay(DateTime(date.year, date.month, date.day));
+
       final dayExpense = dayTransactions
           .where((tx) => !(tx.isIncome ?? false))
           .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
-      chartData[DateFormat('EEE').format(date)] = dayExpense;
+
+      final dayIncome = dayTransactions
+          .where((tx) => tx.isIncome ?? false)
+          .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
+
+      chartData[DateFormat('EEE').format(date)] = {
+        'expense': dayExpense,
+        'income': dayIncome,
+      };
     }
+
     return chartData;
   }
 }

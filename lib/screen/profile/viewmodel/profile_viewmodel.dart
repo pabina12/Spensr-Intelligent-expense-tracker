@@ -38,13 +38,16 @@ class ProfileViewModel extends ChangeNotifier {
 
   final String _apiUrl = '${ApiConfig.baseUrl}/api/auth/profile';
 
-  // ── Update profile image locally after successful upload ───────────────────
   void updateProfileImage(String newUrl) {
     _profileImage = newUrl;
     notifyListeners();
   }
 
-  // ── Load user data from backend ────────────────────────────────────────────
+  void updateName(String newName) {
+    _name = newName;
+    notifyListeners();
+  }
+
   Future<void> loadUserData() async {
     _isLoading = true;
     notifyListeners();
@@ -108,7 +111,6 @@ class ProfileViewModel extends ChangeNotifier {
     }
   }
 
-  // ── Countdown timer ────────────────────────────────────────────────────────
   void _startTimer() {
     _countdownTimer?.cancel();
     _calculateTimeRemaining();

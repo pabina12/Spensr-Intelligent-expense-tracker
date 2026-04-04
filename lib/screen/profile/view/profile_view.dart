@@ -159,6 +159,48 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
+  Future<void> _updateProfile({
+    required String name,
+    required BuildContext sheetContext,
+  }) async {
+    try {
+      final token = await TokenService.getToken();
+      if (token == null) return;
+
+      final uri = Uri.parse(ApiConfig.updateProfile);
+      final response = await http.patch(
+        uri,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'name': name}),
+      );
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        context.read<ProfileViewModel>().updateName(name);
+        Navigator.pop(sheetContext);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile updated successfully!'), backgroundColor: Colors.green),
+        );
+      } else {
+        final err = jsonDecode(response.body);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err['message'] ?? 'Update failed'), backgroundColor: Colors.redAccent),
+        );
+      }
+    } catch (e) {
+      debugPrint('Update profile error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Network error. Please try again.'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm           = context.watch<ProfileViewModel>();
@@ -310,15 +352,15 @@ class _AccountViewState extends State<AccountView> {
   }
 
   void _showEditProfileSheet(BuildContext context, ProfileViewModel vm, bool isDark) {
-    final nameController  = TextEditingController(text: vm.name);
-    final emailController = TextEditingController(text: vm.email);
-    final phoneController = TextEditingController();
+    final nameController = TextEditingController(text: vm.name);
+    bool isSaving = false;
 
     final sheetBG    = isDark ? const Color(0xFF0A1633) : Colors.white;
     final inputBG    = isDark ? const Color(0xFF1A2550) : const Color(0xFFF5F7FF);
     final textColor  = isDark ? Colors.white : const Color(0xFF1A1D23);
     final hintColor  = isDark ? Colors.white38 : Colors.black38;
     final labelColor = isDark ? Colors.white60 : Colors.black54;
+    final disabledBG = isDark ? const Color(0xFF111D3A) : const Color(0xFFECEFF8);
 
     showModalBottomSheet(
       context: context,
@@ -326,54 +368,114 @@ class _AccountViewState extends State<AccountView> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          return Container(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom + 20, top: 24, left: 24, right: 24),
-            decoration: BoxDecoration(
-              color: sheetBG,
-              borderRadius: const BorderRadius.only(topLeft: Radius.circular(28), topRight: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40, height: 4,
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(color: isDark ? Colors.white24 : Colors.black12, borderRadius: BorderRadius.circular(2)),
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                decoration: BoxDecoration(
+                  color: sheetBG,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(28),
+                    topRight: Radius.circular(28),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Edit Profile', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
-                    IconButton(icon: Icon(Icons.close, color: hintColor), onPressed: () => Navigator.pop(ctx)),
+                    Center(
+                      child: Container(
+                        width: 40, height: 4,
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Edit Profile', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
+                        IconButton(icon: Icon(Icons.close, color: hintColor), onPressed: () => Navigator.pop(ctx)),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: CircleAvatar(
+                        radius: 40,
+                        backgroundColor: Colors.white10,
+                        backgroundImage: NetworkImage(vm.profileImage),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _inputField(
+                      controller: nameController,
+                      label: 'Full Name',
+                      icon: Icons.person_outline,
+                      bgColor: inputBG,
+                      textColor: textColor,
+                      hintColor: hintColor,
+                      labelColor: labelColor,
+                    ),
+                    const SizedBox(height: 14),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Email Address', style: TextStyle(color: labelColor, fontSize: 13, fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 6),
+                        Container(
+                          decoration: BoxDecoration(color: disabledBG, borderRadius: BorderRadius.circular(12)),
+                          child: TextField(
+                            controller: TextEditingController(text: vm.email),
+                            enabled: false,
+                            style: TextStyle(color: hintColor, fontSize: 15),
+                            decoration: InputDecoration(
+                              prefixIcon: Icon(Icons.email_outlined, color: hintColor, size: 20),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 4),
+                          child: Text('Email cannot be changed', style: TextStyle(color: hintColor, fontSize: 11)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF6366F1),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                final name = nameController.text.trim();
+                                if (name.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Name cannot be empty'), backgroundColor: Colors.redAccent),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => isSaving = true);
+                                await _updateProfile(name: name, sheetContext: ctx);
+                                setSheetState(() => isSaving = false);
+                              },
+                        child: isSaving
+                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            : const Text('Save Changes', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                Center(
-                  child: CircleAvatar(
-                    radius: 45,
-                    backgroundColor: Colors.white10,
-                    backgroundImage: NetworkImage(vm.profileImage),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _inputField(controller: nameController, label: 'Full Name', icon: Icons.person_outline, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor),
-                const SizedBox(height: 14),
-                _inputField(controller: emailController, label: 'Email Address', icon: Icons.email_outlined, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor, keyboardType: TextInputType.emailAddress),
-                const SizedBox(height: 14),
-                _inputField(controller: phoneController, label: 'Phone Number', icon: Icons.phone_outlined, bgColor: inputBG, textColor: textColor, hintColor: hintColor, labelColor: labelColor, keyboardType: TextInputType.phone, hint: '+977 98XXXXXXXX'),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Save Changes', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         },
@@ -466,14 +568,9 @@ class _AccountViewState extends State<AccountView> {
         _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue, textColor, trailColor, () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)));
         }),
-
-        // ── Notifications with unread badge ───────────────────────────────────
         Consumer<NotificationViewModel>(
           builder: (_, notifVm, __) => ListTile(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const NotificationScreen()),
-            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())),
             leading: const Icon(Icons.notifications_active_outlined, color: Colors.orangeAccent),
             title: Text("Notifications", style: TextStyle(color: textColor, fontSize: 16)),
             trailing: Row(
@@ -482,17 +579,10 @@ class _AccountViewState extends State<AccountView> {
                 if (notifVm.unreadCount > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(20)),
                     child: Text(
                       notifVm.unreadCount > 9 ? '9+' : '${notifVm.unreadCount}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
                 const SizedBox(width: 8),
@@ -502,8 +592,6 @@ class _AccountViewState extends State<AccountView> {
             contentPadding: EdgeInsets.zero,
           ),
         ),
-
-        // ── Manual theme toggle ───────────────────────────────────────────────
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: Colors.cyan),
@@ -518,8 +606,6 @@ class _AccountViewState extends State<AccountView> {
             ),
           ),
         ),
-
-        // ── Auto light mode toggle ────────────────────────────────────────────
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.light_mode, color: Colors.amber),
@@ -565,40 +651,40 @@ class _AccountViewState extends State<AccountView> {
   }
 
   void _confirmLogout(BuildContext context, ProfileViewModel vm) {
-  final isDark    = context.read<AppThemeManager>().isDark;
-  final notifVm   = context.read<NotificationViewModel>();  // ← capture here
-  final txService = context.read<TransactionService>();
-  final txVm      = context.read<GetTransactionViewModel>();
-  final profileVm = context.read<ProfileViewModel>();
+    final isDark    = context.read<AppThemeManager>().isDark;
+    final notifVm   = context.read<NotificationViewModel>();
+    final txService = context.read<TransactionService>();
+    final txVm      = context.read<GetTransactionViewModel>();
+    final profileVm = context.read<ProfileViewModel>();
 
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
-      title: Text("Logout", style: TextStyle(color: isDark ? Colors.white : Colors.black)),
-      content: Text("Confirm logout from Spensr?", style: TextStyle(color: isDark ? Colors.white70 : Colors.black54)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
-        TextButton(
-          onPressed: () async {
-            await FirebaseAuth.instance.signOut();
-            await TokenService.clear();
-            profileVm.clearProfile();               // ← use pre-captured refs
-            txService.clearData();
-            txVm.clearTransactions();
-            notifVm.clearNotifications();
-            if (mounted) {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-                (r) => false,
-              );
-            }
-          },
-          child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
-        ),
-      ],
-    ),
-  );
-}
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
+        title: Text("Logout", style: TextStyle(color: isDark ? Colors.white : Colors.black)),
+        content: Text("Confirm logout from Spensr?", style: TextStyle(color: isDark ? Colors.white70 : Colors.black54)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+              await TokenService.clear();
+              profileVm.clearProfile();
+              txService.clearData();
+              txVm.clearTransactions();
+              notifVm.clearNotifications();
+              if (mounted) {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                  (r) => false,
+                );
+              }
+            },
+            child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+  }
 }

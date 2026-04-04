@@ -53,7 +53,7 @@ app.use((err, req, res, next) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT       = process.env.PORT       || 5000;
-const CURRENT_IP = process.env.LOCAL_IP   || "192.168.1.73"; // set LOCAL_IP in .env
+const CURRENT_IP = process.env.LOCAL_IP   || "192.168.1.124"; // set LOCAL_IP in .env
 
 const startServer = async () => {
   try {

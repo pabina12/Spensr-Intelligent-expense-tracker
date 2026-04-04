@@ -79,7 +79,7 @@ class GetStartedView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 36),
-                  // Start Trial Button - Updated to navigate to TrialPage
+                  
                   CustomGradientButton(
                     borderRadius: 28,
                     onPressed: () {
