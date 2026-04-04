@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:spensr/screen/category/view/add_new_categories.dart';
 import 'package:spensr/screen/home/view/daily_view.dart';
 import 'package:spensr/screen/home/view/monthly_view.dart';
 import 'package:spensr/screen/home/view/weekly_view.dart';
+import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/theme/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -11,8 +14,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -31,6 +33,8 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
+    final name = Provider.of<ProfileViewModel>(context, listen: false).name;
+
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: SafeArea(
@@ -43,9 +47,9 @@ class _HomeScreenState extends State<HomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Good Morning, Pabs!",
+                    "Welcome, $name",
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 24,
                       fontWeight: FontWeight.w700,
                       color: colors.primaryText,
                     ),
@@ -53,10 +57,7 @@ class _HomeScreenState extends State<HomeScreen>
                   const SizedBox(height: 4),
                   Text(
                     "Have a great day!",
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: colors.disabledText,
-                    ),
+                    style: TextStyle(fontSize: 16, color: colors.disabledText),
                   ),
                 ],
               ),
@@ -91,11 +92,7 @@ class _HomeScreenState extends State<HomeScreen>
             Expanded(
               child: TabBarView(
                 controller: _tabController,
-                children: [
-                  DailyView(),
-                  WeeklyView(),
-                  MonthlyView(),
-                ],
+                children: [DailyView(), WeeklyView(), MonthlyView()],
               ),
             ),
           ],

@@ -127,8 +127,8 @@ static void showAddTransactionModal(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildWeekNavigation(viewModel, colors),
-                  const SizedBox(height: 16),
+                  // _buildWeekNavigation(viewModel, colors),
+                  // const SizedBox(height: 16),
                   _buildSummaryCards(viewModel, colors),
                   const SizedBox(height: 20),
                   _buildWeeklyChart(viewModel, colors),

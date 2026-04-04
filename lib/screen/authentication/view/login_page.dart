@@ -25,14 +25,13 @@ class LoginPage extends StatefulWidget {
 class _LoginViewState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
-  bool isRememberMe       = false;
-  bool loading            = false;
-  bool _obscurePassword   = true;
+  bool loading = false;
+  bool _obscurePassword = true;
   bool _biometricAvailable = false;
 
-  final emailController    = TextEditingController();
+  final emailController = TextEditingController();
   final passwordController = TextEditingController();
-  final _biometricService  = BiometricService();
+  final _biometricService = BiometricService();
 
   @override
   void initState() {
@@ -49,11 +48,15 @@ class _LoginViewState extends State<LoginPage> {
 
   Future<void> _checkBiometric() async {
     final available = await _biometricService.isAvailable();
-    final enabled   = await TokenService.isBiometricEnabled();
+    final enabled = await TokenService.isBiometricEnabled();
     final savedToken = await TokenService.getBiometricToken();
-    debugPrint('[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}');
+    debugPrint(
+      '[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}',
+    );
     if (mounted) {
-      setState(() => _biometricAvailable = available && enabled && savedToken != null);
+      setState(
+        () => _biometricAvailable = available && enabled && savedToken != null,
+      );
     }
     debugPrint('[BIO] _biometricAvailable=$_biometricAvailable');
     if (_biometricAvailable) _triggerBiometric();
@@ -83,10 +86,13 @@ class _LoginViewState extends State<LoginPage> {
 
     await TokenService.save(savedToken);
     await TokenService.saveUserEmail(savedEmail);
-await NotificationService.syncFcmToken();
+    await NotificationService.syncFcmToken();
     if (!mounted) return;
     await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-     Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+    Provider.of<NotificationViewModel>(
+      context,
+      listen: false,
+    ).restartListening();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
@@ -97,7 +103,8 @@ await NotificationService.syncFcmToken();
   String? _validateEmail(String? value) {
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (value == null || value.trim().isEmpty) return "Email is required";
-    if (!emailRegex.hasMatch(value.trim())) return "Enter a valid email address";
+    if (!emailRegex.hasMatch(value.trim()))
+      return "Enter a valid email address";
     return null;
   }
 
@@ -132,12 +139,19 @@ await NotificationService.syncFcmToken();
                     children: [
                       const Text(
                         "Spensr",
-                        style: TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 32,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         "Get Started!",
-                        style: TextStyle(fontSize: 16, color: Colors.white.withOpacity(0.9)),
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.white.withOpacity(0.9),
+                        ),
                       ),
                     ],
                   ),
@@ -158,12 +172,21 @@ await NotificationService.syncFcmToken();
                       Center(
                         child: Text(
                           "Login",
-                          style: TextStyle(color: colors.primaryText, fontSize: 24, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: colors.primaryText,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 24),
 
-                      inputField("Email Address", emailController, colors, validator: _validateEmail),
+                      inputField(
+                        "Email Address",
+                        emailController,
+                        colors,
+                        validator: _validateEmail,
+                      ),
                       const SizedBox(height: 16),
 
                       inputField(
@@ -173,28 +196,29 @@ await NotificationService.syncFcmToken();
                         obscure: _obscurePassword,
                         isPassword: true,
                         validator: _validatePassword,
-                        onToggleEye: () => setState(() => _obscurePassword = !_obscurePassword),
+                        onToggleEye: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                       ),
                       const SizedBox(height: 16),
 
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: isRememberMe,
-                                activeColor: colors.primary,
-                                onChanged: (v) => setState(() => isRememberMe = v ?? false),
-                              ),
-                              const Text("Remember Me", style: TextStyle(color: Colors.white70, fontSize: 13)),
-                            ],
-                          ),
                           GestureDetector(
-                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPasswordPage())),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ForgotPasswordPage(),
+                              ),
+                            ),
                             child: Text(
                               "Forgot Password?",
-                              style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                              style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -213,8 +237,22 @@ await NotificationService.syncFcmToken();
                           ),
                           child: Center(
                             child: loading
-                                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                : const Text("Login", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    "Login",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -234,9 +272,19 @@ await NotificationService.syncFcmToken();
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.fingerprint, color: Colors.white, size: 22),
+                                Icon(
+                                  Icons.fingerprint,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
                                 SizedBox(width: 10),
-                                Text("Login with Biometrics", style: TextStyle(color: Colors.white, fontSize: 15)),
+                                Text(
+                                  "Login with Biometrics",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -249,7 +297,10 @@ await NotificationService.syncFcmToken();
                           Expanded(child: Divider(color: Colors.white24)),
                           Padding(
                             padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Text("Or Signup with", style: TextStyle(color: Colors.white54)),
+                            child: Text(
+                              "Or Signup with",
+                              style: TextStyle(color: Colors.white54),
+                            ),
                           ),
                           Expanded(child: Divider(color: Colors.white24)),
                         ],
@@ -259,24 +310,41 @@ await NotificationService.syncFcmToken();
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          circleIconButton(Icons.g_mobiledata, colors, onPressed: _signInWithGoogle),
-                          const SizedBox(width: 24),
-                          circleIconButton(Icons.apple, colors, onPressed: () {}),
+                          circleIconButton(
+                            Icons.g_mobiledata,
+                            colors,
+                            onPressed: _signInWithGoogle,
+                          ),
                         ],
                       ),
 
                       const SizedBox(height: 26),
                       Center(
                         child: GestureDetector(
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupPage())),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SignupPage(),
+                            ),
+                          ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text("Don't have an account?", style: TextStyle(color: Colors.white70, fontSize: 14)),
+                              const Text(
+                                "Don't have an account?",
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 "Signup",
-                                style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 14),
+                                style: TextStyle(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
@@ -302,20 +370,20 @@ await NotificationService.syncFcmToken();
         passwordController.text.trim(),
       );
 
-      final int statusCode       = res["status"];
+      final int statusCode = res["status"];
       final dynamic responseData = res["data"];
 
       switch (statusCode) {
         case 200:
         case 201:
           if (responseData != null && responseData["data"] != null) {
-            final token     = responseData["data"]["accessToken"];
+            final token = responseData["data"]["accessToken"];
             final userEmail = emailController.text.trim();
-            final password  = passwordController.text.trim();
+            final password = passwordController.text.trim();
 
             await TokenService.save(token);
             await TokenService.saveUserEmail(userEmail);
- await NotificationService.syncFcmToken();
+            await NotificationService.syncFcmToken();
             final available = await _biometricService.isAvailable();
             debugPrint('[BIO] Post-login biometric available=$available');
             if (available && mounted) {
@@ -325,14 +393,23 @@ await NotificationService.syncFcmToken();
                   context: context,
                   builder: (ctx) => AlertDialog(
                     backgroundColor: Colors.black87,
-                    title: const Text("Enable Biometrics", style: TextStyle(color: Colors.white)),
+                    title: const Text(
+                      "Enable Biometrics",
+                      style: TextStyle(color: Colors.white),
+                    ),
                     content: const Text(
                       "Would you like to use fingerprint or face ID to login next time?",
                       style: TextStyle(color: Colors.white70),
                     ),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("No")),
-                      TextButton(onPressed: () => Navigator.pop(ctx, true),  child: const Text("Yes")),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text("No"),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text("Yes"),
+                      ),
                     ],
                   ),
                 );
@@ -346,20 +423,33 @@ await NotificationService.syncFcmToken();
             }
 
             try {
-              await FirebaseAuth.instance.signInWithEmailAndPassword(email: userEmail, password: password);
+              await FirebaseAuth.instance.signInWithEmailAndPassword(
+                email: userEmail,
+                password: password,
+              );
             } catch (firebaseError) {
               debugPrint("Firebase Sync Failed: $firebaseError");
             }
 
             if (mounted) {
-              await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-               Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+              await Provider.of<ProfileViewModel>(
+                context,
+                listen: false,
+              ).loadUserData();
+              Provider.of<NotificationViewModel>(
+                context,
+                listen: false,
+              ).restartListening();
               Navigator.pushAndRemoveUntil(
                 context,
-                MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const BottomNavigationScreen(),
+                ),
                 (route) => false,
               );
-              GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) => debugPrint(e));
+              GoogleSignInService.updateTokenOnBackend(
+                userEmail,
+              ).catchError((e) => debugPrint(e));
             }
           } else {
             _error("Server error: Missing session data.");
@@ -419,8 +509,14 @@ await NotificationService.syncFcmToken();
         await NotificationService.syncFcmToken();
         if (!mounted) return;
 
-        await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
- Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+        await Provider.of<ProfileViewModel>(
+          context,
+          listen: false,
+        ).loadUserData();
+        Provider.of<NotificationViewModel>(
+          context,
+          listen: false,
+        ).restartListening();
         if (widget.isFromPremium) {
           Navigator.pop(context, userEmail);
         } else {
@@ -474,7 +570,10 @@ await NotificationService.syncFcmToken();
             errorStyle: const TextStyle(color: Colors.redAccent),
             suffixIcon: isPassword
                 ? IconButton(
-                    icon: Icon(obscure ? Icons.visibility_off : Icons.visibility, color: Colors.white38),
+                    icon: Icon(
+                      obscure ? Icons.visibility_off : Icons.visibility,
+                      color: Colors.white38,
+                    ),
                     onPressed: onToggleEye,
                   )
                 : null,
@@ -489,7 +588,11 @@ await NotificationService.syncFcmToken();
     );
   }
 
-  Widget circleIconButton(IconData icon, AppColors colors, {required VoidCallback onPressed}) {
+  Widget circleIconButton(
+    IconData icon,
+    AppColors colors, {
+    required VoidCallback onPressed,
+  }) {
     return InkWell(
       borderRadius: BorderRadius.circular(100),
       onTap: onPressed,
