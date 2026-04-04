@@ -14,9 +14,8 @@ class SignupPage extends StatefulWidget {
 }
 
 class _SignupViewState extends State<SignupPage> {
-  // The Form Key acts like your Zod schema trigger
   final _formKey = GlobalKey<FormState>();
-  
+
   bool loading = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
@@ -35,7 +34,6 @@ class _SignupViewState extends State<SignupPage> {
     super.dispose();
   }
 
-  // --- Validation Logic (Our "Zod" Schema) ---
   String? _validateName(String? value) {
     if (value == null || value.trim().isEmpty) return "Name is required";
     if (value.trim().length < 2) return "Name must be at least 2 characters";
@@ -55,14 +53,18 @@ class _SignupViewState extends State<SignupPage> {
     return null;
   }
 
-  // --- Handlers ---
-  Future<void> _handleSignup() async {
-    // 1. Trigger the Validation Schema
-    if (!_formKey.currentState!.validate()) {
-      return; // Stop if validation fails
+  String _parseErrorMessage(Map<String, dynamic> res) {
+    final data = res["data"] as Map<String, dynamic>? ?? {};
+    final message = (data["message"] ?? "").toString().toLowerCase();
+    if (message.contains("already") || message.contains("duplicate") || message.contains("exist")) {
+      return "An account with this email already exists";
     }
+    return data["message"] ?? "Signup failed";
+  }
 
-    // 2. Extra Check: Confirm Password
+  Future<void> _handleSignup() async {
+    if (!_formKey.currentState!.validate()) return;
+
     if (passwordController.text != confirmController.text) {
       _error("Passwords do not match");
       return;
@@ -87,7 +89,7 @@ class _SignupViewState extends State<SignupPage> {
           ),
         );
       } else {
-        _error(res["message"] ?? "Signup failed");
+        _error(_parseErrorMessage(res));
       }
     } catch (e) {
       _error("Connection error. Please try again.");
@@ -104,11 +106,10 @@ class _SignupViewState extends State<SignupPage> {
       backgroundColor: colors.backgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Form( // Wrap everything in a Form
+          child: Form(
             key: _formKey,
             child: Column(
               children: [
-                // --- Header ---
                 Container(
                   height: 170,
                   width: double.infinity,
@@ -127,13 +128,12 @@ class _SignupViewState extends State<SignupPage> {
                       const SizedBox(height: 6),
                       Text(
                         "Get Started!",
+                        // ignore: deprecated_member_use
                         style: TextStyle(fontSize: 16, color: Colors.white.withOpacity(0.9)),
                       )
                     ],
                   ),
                 ),
-
-                // --- Input Fields ---
                 Container(
                   width: double.infinity,
                   transform: Matrix4.translationValues(0, -25, 0),
@@ -153,16 +153,13 @@ class _SignupViewState extends State<SignupPage> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
                       inputField("Full Name", nameController, colors, validator: _validateName),
                       const SizedBox(height: 16),
-                      
                       inputField("Email Address", emailController, colors, validator: _validateEmail),
                       const SizedBox(height: 16),
-                      
                       inputField(
-                        "Password", 
-                        passwordController, 
+                        "Password",
+                        passwordController,
                         colors,
                         isPassword: true,
                         obscure: _obscurePassword,
@@ -170,10 +167,9 @@ class _SignupViewState extends State<SignupPage> {
                         validator: _validatePassword,
                       ),
                       const SizedBox(height: 16),
-                      
                       inputField(
-                        "Confirm Password", 
-                        confirmController, 
+                        "Confirm Password",
+                        confirmController,
                         colors,
                         isPassword: true,
                         obscure: _obscureConfirm,
@@ -181,8 +177,6 @@ class _SignupViewState extends State<SignupPage> {
                         validator: (val) => (val == null || val.isEmpty) ? "Please confirm password" : null,
                       ),
                       const SizedBox(height: 30),
-
-                      // Signup Button
                       GestureDetector(
                         onTap: loading ? null : _handleSignup,
                         child: Container(
@@ -199,7 +193,6 @@ class _SignupViewState extends State<SignupPage> {
                           ),
                         ),
                       ),
-                      
                       const SizedBox(height: 26),
                       const Row(
                         children: [
@@ -212,7 +205,6 @@ class _SignupViewState extends State<SignupPage> {
                         ],
                       ),
                       const SizedBox(height: 22),
-                      
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -222,7 +214,6 @@ class _SignupViewState extends State<SignupPage> {
                         ],
                       ),
                       const SizedBox(height: 26),
-                      
                       Center(
                         child: GestureDetector(
                           onTap: () => Navigator.pop(context),
@@ -247,24 +238,25 @@ class _SignupViewState extends State<SignupPage> {
     );
   }
 
-  // --- Reusable Components ---
-
   Widget inputField(
-    String label, 
-    TextEditingController controller, 
-    AppColors colors, 
-    {bool obscure = false, bool isPassword = false, VoidCallback? onToggle, String? Function(String?)? validator}
-  ) {
+    String label,
+    TextEditingController controller,
+    AppColors colors, {
+    bool obscure = false,
+    bool isPassword = false,
+    VoidCallback? onToggle,
+    String? Function(String?)? validator,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 6),
-        TextFormField( // Changed from TextField to TextFormField
+        TextFormField(
           controller: controller,
           obscureText: obscure,
-          validator: validator, // Injected Zod-like validator
-          autovalidateMode: AutovalidateMode.onUserInteraction, // Shows error as they type
+          validator: validator,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             filled: true,
@@ -272,12 +264,12 @@ class _SignupViewState extends State<SignupPage> {
             hintText: "Enter $label",
             hintStyle: const TextStyle(color: Colors.white38),
             errorStyle: const TextStyle(color: Colors.redAccent),
-            suffixIcon: isPassword 
-              ? IconButton(
-                  icon: Icon(obscure ? Icons.visibility_off : Icons.visibility, color: Colors.white38),
-                  onPressed: onToggle,
-                )
-              : null,
+            suffixIcon: isPassword
+                ? IconButton(
+                    icon: Icon(obscure ? Icons.visibility_off : Icons.visibility, color: Colors.white38),
+                    onPressed: onToggle,
+                  )
+                : null,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Colors.white10)),
           ),
@@ -304,7 +296,9 @@ class _SignupViewState extends State<SignupPage> {
   }
 
   Future<void> signInWithApple() async {
-    try { /* Apple logic */ } catch (e) { debugPrint("Apple Error: $e"); }
+    try {} catch (e) {
+      debugPrint("Apple Error: $e");
+    }
   }
 
   Future<void> _signInWithGoogle() async {
