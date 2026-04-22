@@ -17,6 +17,7 @@ import 'package:spensr/services/token_service.dart';
 import 'package:spensr/services/transaction_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:spensr/firebase_options.dart';
+import 'package:spensr/services/budget_service.dart';
 
 class MyHttpOverrides extends HttpOverrides {
   @override
@@ -54,6 +55,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => ProfileViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel()),
         ChangeNotifierProvider(create: (_) => GetTransactionViewModel()),
+        ChangeNotifierProvider(create: (_) => BudgetService()),
         ChangeNotifierProvider(
           create: (_) => NotificationViewModel()..startListening(),
         ),

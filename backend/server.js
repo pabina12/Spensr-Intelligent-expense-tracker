@@ -18,6 +18,7 @@ if (!admin.apps.length) {
 const authRoutes        = require("./routes/auth.routes.js");
 const transactionRoutes = require("./routes/transaction.routes.js");
 const paymentRoutes     = require("./routes/payment.routes.js");
+const budgetRoutes      = require("./routes/budget.routes.js");
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.use((req, res, next) => {
 app.use("/api/auth",    authRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api",         transactionRoutes);
+app.use("/api",         budgetRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {
@@ -53,7 +55,7 @@ app.use((err, req, res, next) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT       = process.env.PORT       || 5000;
-const CURRENT_IP = process.env.LOCAL_IP   || "192.168.1.124"; // set LOCAL_IP in .env
+const CURRENT_IP = process.env.LOCAL_IP   || "192.168.1.68";
 
 const startServer = async () => {
   try {

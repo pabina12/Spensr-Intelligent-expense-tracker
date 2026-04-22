@@ -12,6 +12,8 @@ import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/services/transaction_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
+import 'package:spensr/screen/budget_management_screen.dart';
+import 'package:spensr/services/budget_service.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -565,8 +567,9 @@ class _AccountViewState extends State<AccountView> {
         _menuItem(Icons.person_outline, "Personal Details", Colors.blueAccent, textColor, trailColor, () {
           _showEditProfileSheet(context, vm, isDark);
         }),
-        _menuItem(Icons.workspace_premium_outlined, "Choose a Plan", Colors.blue, textColor, trailColor, () {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => PremiumPage(userEmail: vm.email)));
+        // "Choose a Plan" removed per request
+        _menuItem(Icons.savings_outlined, "Budget Limits", Colors.greenAccent, textColor, trailColor, () {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => BudgetManagementScreen(email: vm.email)));
         }),
         Consumer<NotificationViewModel>(
           builder: (_, notifVm, __) => ListTile(

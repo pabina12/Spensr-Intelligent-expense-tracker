@@ -33,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    final name = Provider.of<ProfileViewModel>(context, listen: false).name;
+    final name = Provider.of<ProfileViewModel>(context).name ?? '';
 
     return Scaffold(
       backgroundColor: colors.backgroundColor,
