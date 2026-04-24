@@ -4,11 +4,19 @@ const { sendNotification } = require('../utils/notification');
 const { buildPlanInfo }    = require('./auth.controller.js'); 
 
 
+// canonical plan keys: free, trial, monthly, quarterly, lifetime
 const PLAN_CONFIG = {
-  trial:     { label: '7-Day Trial', days: 7,    price: 0,    free: true  },
-  elite:     { label: 'Elite',       days: 30,   price: 299,  free: false },
-  royal:     { label: 'Royal',       days: 90,   price: 799,  free: false },
-  unlimited: { label: 'Unlimited',   days: null, price: 1499, free: false },
+  free:      { label: 'Free',         days: 0,    price: 0,    free: true  },
+  trial:     { label: '7-Day Trial',  days: 7,    price: 0,    free: true  },
+  monthly:   { label: '1-Month',      days: 30,   price: 299,  free: false },
+  quarterly: { label: '3-Months',     days: 90,   price: 799,  free: false },
+  lifetime:  { label: 'Lifetime',     days: null, price: 1499, free: false },
+};
+
+const PLAN_ALIASES = {
+  elite:     'monthly',
+  royal:     'quarterly',
+  unlimited: 'lifetime',
 };
 
  
@@ -121,7 +129,8 @@ exports.initiate = async (req, res, next) => {
 exports.verifyAndActivate = async (req, res, next) => {
   try {
     const { refId, txnId, totalAmount, plan } = req.body;
-    const planKey = String(plan || '').toLowerCase();
+    let planKey = String(plan || '').toLowerCase();
+    if (!PLAN_CONFIG[planKey]) planKey = PLAN_ALIASES[planKey] || planKey;
     const config  = PLAN_CONFIG[planKey];
 
     if (!config)
@@ -142,18 +151,27 @@ exports.verifyAndActivate = async (req, res, next) => {
       return res.status(400).json({ message: 'Payment verification failed' });
 
     // 2. Activate plan
-    const expiry = config.days
-      ? new Date(Date.now() + config.days * 24 * 60 * 60 * 1000)
-      : null;
+    const expiry = config.days ? new Date(Date.now() + config.days * 24 * 60 * 60 * 1000) : null;
 
-    const updatedUser = await User.findByIdAndUpdate(
-      req.user._id,
-      {
-        $set: { plan: planKey, isPremium: true, planExpiryDate: expiry },
-        $push: { paymentHistory: { transactionId: txnId, status: 'success', date: new Date() } },
-      },
-      { new: true }
-    );
+    const now = new Date();
+    console.log('[VERIFY_AND_ACTIVATE] incoming', { userId: req.user._id.toString(), planKey, txnId, refId, totalAmount });
+
+    // Use findById + save to ensure pre-save hooks run and features are derived
+    const userRecord = await User.findById(req.user._id);
+    if (!userRecord) {
+      console.error('[VERIFY_AND_ACTIVATE] User not found', { userId: req.user._id.toString() });
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    userRecord.plan = planKey;
+    userRecord.isPremium = true;
+    userRecord.planStartDate = now;
+    userRecord.planExpiryDate = expiry;
+    userRecord.paymentHistory.push({ transactionId: txnId, plan: planKey, amount: totalAmount || config.price, status: 'success', date: now });
+
+    const updatedUser = await userRecord.save();
+
+    console.log('[VERIFY_AND_ACTIVATE] saved user', { userId: req.user._id.toString(), plan: planKey });
 
     await notifyUser(updatedUser, '💎 Plan Activated!', `Welcome to ${config.label}!`);
 
@@ -179,7 +197,8 @@ exports.getPlan = async (req, res, next) => {
 // ─── LEGACY: POST /api/transactions/activate-premium ─────────────────────────
 exports.activatePremium = async (req, res, next) => {
   try {
-    const planKey = String(req.body.plan || '').toLowerCase();
+    let planKey = String(req.body.plan || '').toLowerCase();
+    if (!PLAN_CONFIG[planKey]) planKey = PLAN_ALIASES[planKey] || planKey;
     const config  = PLAN_CONFIG[planKey];
 
     if (!config) return res.status(400).json({ message: 'Invalid plan' });
@@ -188,17 +207,23 @@ exports.activatePremium = async (req, res, next) => {
     if (!userId) return res.status(401).json({ message: 'Not authorized' });
 
     const now        = new Date();
-    const expiryDate = config.days
-      ? new Date(now.getTime() + config.days * 24 * 60 * 60 * 1000)
-      : null;
+    const expiryDate = config.days ? new Date(now.getTime() + config.days * 24 * 60 * 60 * 1000) : null;
 
-    const user = await User.findByIdAndUpdate(
-      userId,
-      { isPremium: true, plan: planKey, planStartDate: now, planExpiryDate: expiryDate },
-      { new: true }
-    );
-    if (!user) return res.status(404).json({ message: 'User not found' });
+    const user = await User.findById(userId);
+    if (!user) {
+      console.warn('[ACTIVATE_PREMIUM] User not found for id', userId);
+      return res.status(404).json({ message: 'User not found' });
+    }
 
+    user.isPremium = true;
+    user.plan = planKey;
+    user.planStartDate = now;
+    user.planExpiryDate = expiryDate;
+    user.paymentHistory.push({ transactionId: `MANUAL-${Date.now()}-${userId}`, plan: planKey, amount: config.price, status: 'success', date: now });
+
+    await user.save();
+
+    console.log(`[ACTIVATE_PREMIUM] Activated ${planKey} for ${user.email} (id: ${userId}) — expiry: ${expiryDate}`);
     await notifyUser(user, '💎 Premium Active!', `Welcome to ${config.label}!`);
     return res.status(200).json({ success: true, plan: user.plan, expiry: user.planExpiryDate });
   } catch (e) {

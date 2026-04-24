@@ -19,6 +19,7 @@ const authRoutes        = require("./routes/auth.routes.js");
 const transactionRoutes = require("./routes/transaction.routes.js");
 const paymentRoutes     = require("./routes/payment.routes.js");
 const budgetRoutes      = require("./routes/budget.routes.js");
+const featureRoutes     = require("./routes/feature.routes.js");
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/auth",    authRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api",         transactionRoutes);
 app.use("/api",         budgetRoutes);
+app.use("/api",         featureRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((req, res) => {

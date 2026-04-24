@@ -31,9 +31,9 @@ class ProfileViewModel extends ChangeNotifier {
   static const Map<String, String> _planLabels = {
     'none':      'No Plan',
     'trial':     '7-Day Trial',
-    'elite':     'Elite',
-    'royal':     'Royal',
-    'unlimited': 'Unlimited',
+    'elite':     '1 Month',
+    'royal':     '3 Months',
+    'unlimited': 'Lifetime',
   };
 
   final String _apiUrl = '${ApiConfig.baseUrl}/api/auth/profile';

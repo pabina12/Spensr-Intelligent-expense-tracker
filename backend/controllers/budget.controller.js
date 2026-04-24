@@ -118,6 +118,7 @@ const checkAndSendAlert = async (budget, email) => {
 // ── CREATE BUDGET ─────────────────────────────────────────────────────────
 exports.createBudget = async (req, res) => {
   try {
+    const { upgradePrompt } = require('../utils/subscription');
     const {
       email, category, limitAmount,
       period = 'monthly', monthYear,
@@ -156,6 +157,15 @@ exports.createBudget = async (req, res) => {
     }
 
     const spent = await calculateSpent(normalizedEmail, category, periodKey, period);
+
+    // Enforce alerts feature: only users with alerts feature can enable alerts
+    if (alertsEnabled) {
+      const user = await User.findOne({ email: normalizedEmail });
+      if (!user || !(user.features && user.features.alerts && user.isPremium)) {
+        const prompt = upgradePrompt(user);
+        return res.status(402).json({ ok: false, upgrade: true, message: prompt.message });
+      }
+    }
 
     const newBudget = new Budget({
       email: normalizedEmail,
@@ -225,6 +235,7 @@ exports.getBudgets = async (req, res) => {
 // UPDATE BUDGET 
 exports.updateBudget = async (req, res) => {
   try {
+    const { upgradePrompt } = require('../utils/subscription');
     const { id } = req.params;
     const { limitAmount, alertThreshold, alertsEnabled } = req.body;
 
@@ -234,6 +245,14 @@ exports.updateBudget = async (req, res) => {
     if (limitAmount   !== undefined) budget.limitAmount   = limitAmount;
     if (alertThreshold !== undefined) budget.alertThreshold = alertThreshold;
     if (alertsEnabled !== undefined) {
+      // Enforce alerts feature when enabling
+      if (alertsEnabled) {
+        const user = await User.findOne({ email: budget.email });
+        if (!user || !(user.features && user.features.alerts && user.isPremium)) {
+          const prompt = upgradePrompt(user);
+          return res.status(402).json({ ok: false, upgrade: true, message: prompt.message });
+        }
+      }
       budget.alertsEnabled = alertsEnabled;
       if (alertsEnabled) budget.alertSent = false;
     }

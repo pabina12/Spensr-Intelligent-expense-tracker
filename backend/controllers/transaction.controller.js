@@ -5,8 +5,6 @@ const { sendNotification } = require("../utils/notification.js");
 const admin = require('firebase-admin');
 const db = admin.firestore();
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
 const getCurrentMonthYear = () => {
   const date = new Date();
   const year = date.getFullYear();
@@ -33,50 +31,82 @@ const getUserByEmail = async (email) => {
   }
 };
 
-// ─── Budget Alert ────────────────────────────────────────────────────────────
+// FIX: accepts plain values instead of relying on toObject() spread
+const checkAndSendBudgetAlert = async (budget, newSpent, email) => {
+  console.log('[BudgetAlert] checking:', {
+    id: budget._id,
+    alertsEnabled: budget.alertsEnabled,
+    alertSent: budget.alertSent,
+    newSpent,
+    limit: budget.limitAmount,
+    threshold: budget.alertThreshold,
+  });
 
-const checkAndSendBudgetAlert = async (budget, email) => {
-  // Skip if alerts disabled or already sent for this period
-  if (!budget.alertsEnabled || budget.alertSent) return;
+  if (!budget.alertsEnabled) {
+    console.log('[BudgetAlert] skipped — alerts disabled');
+    return;
+  }
 
-  const spent = budget.spent || 0;
+  if (budget.alertSent) {
+    console.log('[BudgetAlert] skipped — alert already sent this period');
+    return;
+  }
+
   const threshold = (budget.alertThreshold / 100) * budget.limitAmount;
+  console.log('[BudgetAlert] newSpent:', newSpent, '| threshold:', threshold);
 
-  if (spent >= threshold) {
+  if (newSpent >= threshold) {
     const budgetType = budget.category ? `${budget.category} category` : 'overall';
-    const percentageUsed = Math.round((spent / budget.limitAmount) * 100);
+    const percentageUsed = Math.round((newSpent / budget.limitAmount) * 100);
 
     const { fcmToken } = await getUserByEmail(email);
+    console.log('[BudgetAlert] fcmToken:', fcmToken ? 'found ✅' : 'missing ❌');
+
     if (fcmToken) {
-      await sendNotification({
-        token: fcmToken,
-        type: 'budget_alert',
-        title: '💰 Budget Alert!',
-        body: `You've used ${percentageUsed}% of your ${budgetType} budget (Rs. ${spent.toFixed(2)} of Rs. ${budget.limitAmount})`,
-        metadata: {
-          budgetId: budget._id.toString(),
-          category: budget.category || 'overall',
-          spent:    String(spent),
-          limit:    String(budget.limitAmount),
-        },
-      });
+      try {
+        await sendNotification({
+          token: fcmToken,
+          type: 'budget_alert',
+          title: '💰 Budget Alert!',
+          body: `You've used ${percentageUsed}% of your ${budgetType} budget (Rs. ${newSpent.toFixed(2)} of Rs. ${budget.limitAmount})`,
+          metadata: {
+            budgetId: budget._id.toString(),
+            category: budget.category || 'overall',
+            spent:    String(newSpent),
+            limit:    String(budget.limitAmount),
+          },
+        });
+        console.log('[BudgetAlert] ✅ Notification sent');
+      } catch (notifErr) {
+        console.error('[BudgetAlert] ❌ sendNotification failed:', notifErr.message);
+      }
     }
 
-    // Mark alert as sent so it doesn't fire again this month
-    await Budget.updateOne({ _id: budget._id }, { alertSent: true });
+    // FIX: use findByIdAndUpdate to guarantee the write
+    await Budget.findByIdAndUpdate(budget._id, { $set: { alertSent: true } });
+    console.log('[BudgetAlert] alertSent marked true for', budget._id);
   }
 };
 
-// ─── Budget Updater ──────────────────────────────────────────────────────────
+// FIX: reset alertSent at the start of each new month
+const resetAlertSentIfNewMonth = async (budget, currentMonthYear) => {
+  if (budget.alertSentMonth && budget.alertSentMonth !== currentMonthYear) {
+    await Budget.findByIdAndUpdate(budget._id, {
+      $set: { alertSent: false, alertSentMonth: currentMonthYear },
+    });
+    return { ...budget.toObject(), alertSent: false };
+  }
+  return budget.toObject();
+};
 
 const updateBudgetsForTransaction = async (email, category, amount, isIncome) => {
-  if (isIncome) return; // Only expenses count against budgets
+  if (isIncome) return;
 
   const normalizedEmail = email.toLowerCase().trim();
   const budgetMonth = getCurrentMonthYear();
 
   try {
-    // Update overall budget
+    // ── Overall budget ──────────────────────────────────────────
     const overallBudget = await Budget.findOne({
       email: normalizedEmail,
       monthYear: budgetMonth,
@@ -84,14 +114,24 @@ const updateBudgetsForTransaction = async (email, category, amount, isIncome) =>
     });
 
     if (overallBudget) {
-      await Budget.updateOne({ _id: overallBudget._id }, { $inc: { spent: amount } });
-      await checkAndSendBudgetAlert(
-        { ...overallBudget.toObject(), spent: overallBudget.spent + amount },
-        normalizedEmail
+      const freshOverall = await resetAlertSentIfNewMonth(overallBudget, budgetMonth);
+
+      const result = await Budget.findByIdAndUpdate(
+        overallBudget._id,
+        { 
+          $inc: { spent: amount },
+          $set: { alertSentMonth: budgetMonth },
+        },
+        { new: true } // FIX: get the updated doc back
       );
+
+      console.log('[Transaction] overall budget spent after update:', result.spent);
+      await checkAndSendBudgetAlert(freshOverall, result.spent, normalizedEmail);
+    } else {
+      console.log('[Transaction] no overall budget found for', budgetMonth);
     }
 
-    // Update category budget
+    // ── Category budget ─────────────────────────────────────────
     const categoryBudget = await Budget.findOne({
       email: normalizedEmail,
       monthYear: budgetMonth,
@@ -99,26 +139,32 @@ const updateBudgetsForTransaction = async (email, category, amount, isIncome) =>
     });
 
     if (categoryBudget) {
-      await Budget.updateOne({ _id: categoryBudget._id }, { $inc: { spent: amount } });
-      await checkAndSendBudgetAlert(
-        { ...categoryBudget.toObject(), spent: categoryBudget.spent + amount },
-        normalizedEmail
+      const freshCategory = await resetAlertSentIfNewMonth(categoryBudget, budgetMonth);
+
+      const result = await Budget.findByIdAndUpdate(
+        categoryBudget._id,
+        {
+          $inc: { spent: amount },
+          $set: { alertSentMonth: budgetMonth },
+        },
+        { new: true }
       );
+
+      console.log('[Transaction] category budget spent after update:', result.spent);
+      await checkAndSendBudgetAlert(freshCategory, result.spent, normalizedEmail);
+    } else {
+      console.log('[Transaction] no category budget for', category, 'in', budgetMonth);
     }
   } catch (error) {
-    console.error('Error updating budgets for transaction:', error);
+    console.error('[updateBudgets] ❌ Error:', error.message);
   }
 };
 
-// ─── Controllers ─────────────────────────────────────────────────────────────
-
 exports.addTransaction = async (req, res) => {
-  console.log('🔍 addTransaction called - version: MONGODB');
+  console.log('🔍 addTransaction called');
   try {
     const { title, amount, category, emoji, isIncome, email } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
-
-    console.log('📧 Looking up FCM token for:', normalizedEmail);
 
     if (!normalizedEmail) {
       return res.status(400).json({ message: "User email is required" });
@@ -134,25 +180,28 @@ exports.addTransaction = async (req, res) => {
     const { uid, fcmToken } = await getUserByEmail(normalizedEmail);
     console.log('🔑 fcmToken found:', fcmToken ? 'YES ✅' : 'NO ❌');
 
-    // Send transaction notification
     const prefix = isIncome ? '💰 Income' : '💸 Expense';
     const sign   = isIncome ? '+' : '-';
 
-    await sendNotification({
-      userId:   uid,
-      token:    fcmToken,
-      type:     'transaction',
-      title:    `${prefix} Added`,
-      body:     `${emoji ?? ''} ${title} — ${sign}Rs. ${amount}`.trim(),
-      metadata: {
-        transactionId: savedTransaction._id.toString(),
-        category,
-        amount:   String(amount),
-        isIncome: String(isIncome),
-      },
-    });
+    try {
+      await sendNotification({
+        userId:   uid,
+        token:    fcmToken,
+        type:     'transaction',
+        title:    `${prefix} Added`,
+        body:     `${emoji ?? ''} ${title} — ${sign}Rs. ${amount}`.trim(),
+        metadata: {
+          transactionId: savedTransaction._id.toString(),
+          category,
+          amount:   String(amount),
+          isIncome: String(isIncome),
+        },
+      });
+    } catch (notifErr) {
+      // Don't fail the whole request if notification fails
+      console.error('[addTransaction] transaction notification failed:', notifErr.message);
+    }
 
-    // Check budget thresholds and send alert if needed
     await updateBudgetsForTransaction(normalizedEmail, category, amount, isIncome);
 
     res.status(201).json(savedTransaction);
@@ -169,12 +218,10 @@ exports.getTransactions = async (req, res) => {
     const { email } = req.query;
 
     if (!email) {
-      console.log("Error: Fetch requested without email query param");
       return res.status(400).json({ message: "Email parameter is required" });
     }
 
     const transactions = await Transaction.find({ email }).sort({ createdAt: -1 });
-
     console.log(`Success: Found ${transactions.length} items for ${email}`);
     res.status(200).json(transactions);
   } catch (error) {

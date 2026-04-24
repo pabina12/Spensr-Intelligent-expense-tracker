@@ -32,17 +32,34 @@ const userSchema = new mongoose.Schema(
     // ✅ FCM push token — synced to Firestore via updateFcmToken endpoint
     fcmToken: { type: String, default: null },
 
-    // ✅ Plan fields
+    // ✅ Subscription / Plan fields
     plan: {
       type: String,
-      enum: ["none", "trial", "elite", "royal", "unlimited"],
-      default: "none",
+      enum: ["free", "trial", "monthly", "quarterly", "lifetime"],
+      default: "free",
     },
 
     planStartDate:  { type: Date, default: null },
-    planExpiryDate: { type: Date, default: null }, // null = never expires (unlimited)
+    planExpiryDate: { type: Date, default: null }, // null = never expires (lifetime)
 
     isPremium: { type: Boolean, default: false },
+
+    // Feature flags derived from plan (stored for quick checks)
+    features: {
+      aiAccess: { type: Boolean, default: false },
+      alerts: { type: Boolean, default: false },
+      analytics: { type: Boolean, default: false },
+      export: { type: Boolean, default: false },
+      unlimitedVoice: { type: Boolean, default: false },
+    },
+
+    // Usage limits (reset logic to be enforced elsewhere)
+    usage: {
+      voiceCallsThisPeriod: { type: Number, default: 0 },
+      voiceLimitPerMonth: { type: Number, default: 20 },
+      aiCallsThisPeriod: { type: Number, default: 0 },
+      aiLimitPerMonth: { type: Number, default: 0 },
+    },
 
     paymentHistory: [
       {
@@ -79,12 +96,76 @@ userSchema.virtual("secondsRemaining").get(function () {
 // ─── Pre-save hook ───────────────────────────────────────────────────────────
 
 userSchema.pre("save", async function () {
-  if (this.plan === "none") {
+  // compute active state
+  if (this.plan === "free") {
     this.isPremium = false;
   } else if (this.planExpiryDate === null) {
     this.isPremium = true;
   } else {
     this.isPremium = new Date() < this.planExpiryDate;
+  }
+
+  // derive features & limits from plan
+  switch (this.plan) {
+    case "trial":
+      // 7-day full trial
+      this.features = {
+        aiAccess: true,
+        alerts: true,
+        analytics: true,
+        export: true,
+        unlimitedVoice: true,
+      };
+      this.usage.voiceLimitPerMonth = 1000000; // effectively unlimited for trial
+      this.usage.aiLimitPerMonth = 1000000;
+      break;
+    case "monthly":
+      this.features = {
+        aiAccess: true,
+        alerts: true,
+        analytics: false,
+        export: false,
+        unlimitedVoice: true,
+      };
+      this.usage.voiceLimitPerMonth = 1000000;
+      this.usage.aiLimitPerMonth = 1000000;
+      break;
+    case "quarterly":
+      this.features = {
+        aiAccess: true,
+        alerts: true,
+        analytics: true,
+        export: true,
+        unlimitedVoice: true,
+      };
+      this.usage.voiceLimitPerMonth = 1000000;
+      this.usage.aiLimitPerMonth = 1000000;
+      break;
+    case "lifetime":
+      this.features = {
+        aiAccess: true,
+        alerts: true,
+        analytics: true,
+        export: true,
+        unlimitedVoice: true,
+      };
+      this.planExpiryDate = null;
+      this.usage.voiceLimitPerMonth = 1000000;
+      this.usage.aiLimitPerMonth = 1000000;
+      break;
+    case "free":
+    default:
+      // free plan: limited voice + basic features
+      this.features = {
+        aiAccess: false,
+        alerts: false,
+        analytics: false,
+        export: false,
+        unlimitedVoice: false,
+      };
+      this.usage.voiceLimitPerMonth = 20;
+      this.usage.aiLimitPerMonth = 0;
+      break;
   }
 });
 

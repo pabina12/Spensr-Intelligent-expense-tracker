@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:spensr/config/api_config.dart';
+import 'package:spensr/screen/report/view/export_screen.dart';
 
 class AccountView extends StatefulWidget {
   const AccountView({super.key});
@@ -254,6 +255,12 @@ class _AccountViewState extends State<AccountView> {
     );
   }
 
+  ImageProvider _profileImageProvider(String url) {
+    if (url.startsWith('http') || url.startsWith('https')) return NetworkImage(url);
+    // fallback to bundled asset for default or relative paths
+    return const AssetImage('assets/images/logo.png');
+  }
+
   Widget _buildProfileHeader(ProfileViewModel vm, Color titleColor, Color subtitleColor, bool isDark) {
     final Color planColor = switch (vm.planKey) {
       'trial'     => Colors.blue,
@@ -270,7 +277,7 @@ class _AccountViewState extends State<AccountView> {
             CircleAvatar(
               radius: 55,
               backgroundColor: Colors.white10,
-              backgroundImage: NetworkImage(vm.profileImage),
+              backgroundImage: _profileImageProvider(vm.profileImage),
             ),
             Positioned(
               bottom: 0,
@@ -408,7 +415,7 @@ class _AccountViewState extends State<AccountView> {
                       child: CircleAvatar(
                         radius: 40,
                         backgroundColor: Colors.white10,
-                        backgroundImage: NetworkImage(vm.profileImage),
+                        backgroundImage: _profileImageProvider(vm.profileImage),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -570,6 +577,9 @@ class _AccountViewState extends State<AccountView> {
         // "Choose a Plan" removed per request
         _menuItem(Icons.savings_outlined, "Budget Limits", Colors.greenAccent, textColor, trailColor, () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => BudgetManagementScreen(email: vm.email)));
+        }),
+        _menuItem(Icons.download_outlined, "Export Data", Colors.purpleAccent, textColor, trailColor, () {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => ExportScreen(userEmail: vm.email)));
         }),
         Consumer<NotificationViewModel>(
           builder: (_, notifVm, __) => ListTile(
