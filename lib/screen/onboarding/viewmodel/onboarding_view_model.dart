@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:spensr/screen/onboarding/view/get_started.dart' show GetStartedView;
+import 'package:spensr/screen/onboarding/view/currency_picker_screen.dart'; // ✅ ADD
 import 'package:stacked/stacked.dart';
 import 'package:spensr/screen/onboarding/view/onboarding_view.dart';
-// import 'package:spensr/screen/get_started/view/get_started_view.dart';
 import 'package:spensr/localization/localized_strings.dart';
 
 class OnboardingViewModel extends IndexTrackingViewModel {
-      void skipToEnd() {
-        controller.jumpToPage(pages.length - 1);
-        notifyListeners();
-      }
-    void onStartTrialPressed() {
-      // TODO: Implement navigation or trial logic
-      debugPrint('Start Trial Pressed');
-    }
+  void skipToEnd() {
+    controller.jumpToPage(pages.length - 1);
+    notifyListeners();
+  }
 
-    void onSignInPressed() {
-      // TODO: Implement navigation to sign in
-      debugPrint('Sign In Pressed');
-    }
+  void onStartTrialPressed() {
+    debugPrint('Start Trial Pressed');
+  }
+
+  void onSignInPressed() {
+    debugPrint('Sign In Pressed');
+  }
+
   final PageController controller = PageController();
-
   late final List<Widget> pages;
 
   OnboardingViewModel() {
@@ -50,18 +49,20 @@ class OnboardingViewModel extends IndexTrackingViewModel {
         curve: Curves.easeInOut,
       );
     } else {
+      // ✅ Go to currency picker instead of GetStartedView directly
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => const GetStartedView(),
+          builder: (_) => const CurrencyPickerScreen(),
         ),
       );
     }
   }
 
   void skip(BuildContext context) {
+    // ✅ Same here — skip also goes through currency picker
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => const GetStartedView(),
+        builder: (_) => const CurrencyPickerScreen(),
       ),
     );
   }

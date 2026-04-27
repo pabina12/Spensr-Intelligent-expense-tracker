@@ -6,6 +6,7 @@ import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
+import 'package:spensr/services/currency_service.dart';
 import 'dart:math' as math;
 
 enum DateFilter { week, month, threeMonths, year }
@@ -313,31 +314,32 @@ class _TransactionPageState extends State<TransactionPage> {
     );
   }
 
-  Widget _buildSummaryCards(GetTransactionViewModel viewModel, AppColors colors) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SummaryCard(
-            label: 'Expense',
-            amount: '-\$${viewModel.totalExpense.toStringAsFixed(2)}',
-            color: Colors.redAccent,
-            icon: Icons.arrow_downward_rounded,
-            colors: colors,
-          ),
+ Widget _buildSummaryCards(GetTransactionViewModel viewModel, AppColors colors) {
+  final currency = context.read<CurrencyProvider>().symbol;
+  return Row(
+    children: [
+      Expanded(
+        child: _SummaryCard(
+          label: 'Expense',
+          amount: '-$currency${viewModel.totalExpense.toStringAsFixed(2)}',
+          color: Colors.redAccent,
+          icon: Icons.arrow_downward_rounded,
+          colors: colors,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _SummaryCard(
-            label: 'Income',
-            amount: '+\$${viewModel.totalIncome.toStringAsFixed(2)}',
-            color: Colors.greenAccent.shade700,
-            icon: Icons.arrow_upward_rounded,
-            colors: colors,
-          ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: _SummaryCard(
+          label: 'Income',
+          amount: '+$currency${viewModel.totalIncome.toStringAsFixed(2)}',
+          color: Colors.greenAccent.shade700,
+          icon: Icons.arrow_upward_rounded,
+          colors: colors,
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+}
 
   Widget _buildGroupedTransactionList(
     BuildContext context,
@@ -346,6 +348,7 @@ class _TransactionPageState extends State<TransactionPage> {
   ) {
     final transactions = viewModel.transactions;
 
+  final currency = context.watch<CurrencyProvider>().symbol;
     if (transactions.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
@@ -394,20 +397,20 @@ class _TransactionPageState extends State<TransactionPage> {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: colors.primaryText),
               ),
               Row(
-                children: [
-                  if (dayExpense > 0)
-                    Text(
-                      '-\$${dayExpense.toStringAsFixed(2)}',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.redAccent),
-                    ),
-                  if (dayExpense > 0 && dayIncome > 0) const SizedBox(width: 8),
-                  if (dayIncome > 0)
-                    Text(
-                      '+\$${dayIncome.toStringAsFixed(2)}',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.greenAccent.shade700),
-                    ),
-                ],
-              ),
+  children: [
+    if (dayExpense > 0)
+      Text(
+        '-$currency${dayExpense.toStringAsFixed(2)}',
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.redAccent),
+      ),
+    if (dayExpense > 0 && dayIncome > 0) const SizedBox(width: 8),
+    if (dayIncome > 0)
+      Text(
+        '+$currency${dayIncome.toStringAsFixed(2)}',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.greenAccent.shade700),
+      ),
+  ],
+),
             ],
           ),
         ),
@@ -791,188 +794,188 @@ class _AddTransactionSheet extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.watch<AppThemeManager>().colors;
+Widget build(BuildContext context) {
+  final colors = context.watch<AppThemeManager>().colors;
+  final currency = context.watch<CurrencyProvider>().symbol;
 
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.backgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 48,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: colors.disabledText.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+  return GestureDetector(
+    onTap: () => FocusScope.of(context).unfocus(),
+    child: Container(
+      decoration: BoxDecoration(
+        color: colors.backgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 48,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: colors.disabledText.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      addViewModel.isEditing ? 'Edit Transaction' : 'New Transaction',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: colors.primaryText,
+                      ),
+                    ),
+                    CircleAvatar(
+                      backgroundColor: colors.containerBG,
+                      child: IconButton(
+                        icon: Icon(Icons.close_rounded, color: colors.primaryText, size: 20),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _InputCard(
+                  colors: colors,
+                  label: 'DESCRIPTION',
+                  child: TextField(
+                    controller: addViewModel.transactionTitle,
+                    focusNode: addViewModel.titleFocusNode,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: TextStyle(color: colors.primaryText, fontSize: 17, fontWeight: FontWeight.w600),
+                    decoration: InputDecoration(
+                      hintText: 'Dinner, Rent...',
+                      hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.4)),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _InputCard(
+                  colors: colors,
+                  label: 'AMOUNT',
+                  child: Row(
                     children: [
-                      Text(
-                        addViewModel.isEditing ? 'Edit Transaction' : 'New Transaction',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: colors.primaryText,
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: colors.backgroundColor,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            _ToggleButton(
+                              label: 'Exp',
+                              isSelected: !addViewModel.isIncome,
+                              colors: colors,
+                              onTap: () => addViewModel.onSignChange(false),
+                            ),
+                            _ToggleButton(
+                              label: 'Inc',
+                              isSelected: addViewModel.isIncome,
+                              colors: colors,
+                              onTap: () => addViewModel.onSignChange(true),
+                            ),
+                          ],
                         ),
                       ),
-                      CircleAvatar(
-                        backgroundColor: colors.containerBG,
-                        child: IconButton(
-                          icon: Icon(Icons.close_rounded, color: colors.primaryText, size: 20),
-                          onPressed: () => Navigator.pop(context),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextField(
+                          controller: addViewModel.transactionAmount,
+                          focusNode: addViewModel.amountFocusNode,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            color: addViewModel.isIncome ? Colors.greenAccent.shade700 : Colors.redAccent,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '0.00',
+                            hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.2)),
+                            border: InputBorder.none,
+                            prefixText: '$currency ',
+                            prefixStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  _InputCard(
-                    colors: colors,
-                    label: 'DESCRIPTION',
-                    child: TextField(
-                      controller: addViewModel.transactionTitle,
-                      focusNode: addViewModel.titleFocusNode,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: TextStyle(color: colors.primaryText, fontSize: 17, fontWeight: FontWeight.w600),
-                      decoration: InputDecoration(
-                        hintText: 'Dinner, Rent...',
-                        hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.4)),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'CATEGORY',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.disabledText,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                addViewModel.isBusy
+                    ? Center(child: CircularProgressIndicator(color: colors.primary))
+                    : SizedBox(
+                        height: 50,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: addViewModel.categories.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) return _buildAddButton(context, colors);
+                            final category = addViewModel.categories[index - 1];
+                            final isSelected = addViewModel.selectedCategory == category.title;
+                            return _buildCategoryChip(context, category, isSelected, colors);
+                          },
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _InputCard(
-                    colors: colors,
-                    label: 'AMOUNT',
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: colors.backgroundColor,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              _ToggleButton(
-                                label: 'Exp',
-                                isSelected: !addViewModel.isIncome,
-                                colors: colors,
-                                onTap: () => addViewModel.onSignChange(false),
-                              ),
-                              _ToggleButton(
-                                label: 'Inc',
-                                isSelected: addViewModel.isIncome,
-                                colors: colors,
-                                onTap: () => addViewModel.onSignChange(true),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextField(
-                            controller: addViewModel.transactionAmount,
-                            focusNode: addViewModel.amountFocusNode,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                              color: addViewModel.isIncome ? Colors.greenAccent.shade700 : Colors.redAccent,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '0.00',
-                              hintStyle: TextStyle(color: colors.disabledText.withOpacity(0.2)),
-                              border: InputBorder.none,
-                              prefixText: '\$ ',
-                              prefixStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'CATEGORY',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: colors.disabledText,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  addViewModel.isBusy
-                      ? Center(child: CircularProgressIndicator(color: colors.primary))
-                      : SizedBox(
-                          height: 50,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: addViewModel.categories.length + 1,
-                            itemBuilder: (context, index) {
-                              if (index == 0) return _buildAddButton(context, colors);
-                              final category = addViewModel.categories[index - 1];
-                              final isSelected = addViewModel.selectedCategory == category.title;
-                              return _buildCategoryChip(context, category, isSelected, colors);
-                            },
-                          ),
-                        ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 60,
-                    child: ElevatedButton(
-                      onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
-                          ? () async {
-                              if (addViewModel.isEditing) {
-                                await addViewModel.updateTransaction();
-                              } else {
-                                await addViewModel.onSaveTransactionPressed();
-                              }
-                              Navigator.pop(context);
-                              await getViewModel.getSyncedTransactions();
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 60,
+                  child: ElevatedButton(
+                    onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
+                        ? () async {
+                            if (addViewModel.isEditing) {
+                              await addViewModel.updateTransaction();
+                            } else {
+                              await addViewModel.onSaveTransactionPressed();
                             }
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: addViewModel.isEditing ? Colors.blueAccent : colors.primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      ),
-                      child: Text(
-                        addViewModel.isEditing ? 'Update Changes' : 'Confirm Transaction',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white),
-                      ),
+                            Navigator.pop(context);
+                            await getViewModel.getSyncedTransactions();
+                          }
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: addViewModel.isEditing ? Colors.blueAccent : colors.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                    child: Text(
+                      addViewModel.isEditing ? 'Update Changes' : 'Confirm Transaction',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
-
+    ),
+  );
+}
   Widget _buildAddButton(BuildContext context, AppColors colors) {
     return GestureDetector(
       onTap: () async {

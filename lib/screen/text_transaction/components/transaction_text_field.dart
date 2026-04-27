@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:spensr/localization/localized_strings.dart';
+import 'package:spensr/services/currency_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 
 class TransactionTextField extends StatefulWidget {
@@ -52,74 +54,25 @@ class TransactionTextField extends StatefulWidget {
 }
 
 class _TransactionTextFieldState extends State<TransactionTextField> {
-  String _selectedCountryCode = 'NP';
   bool _isPositive = false;
-
-  final List<Map<String, String>> _countries = [
-    {
-      LocalizedStrings.code: 'US',
-      LocalizedStrings.name: 'United States',
-      LocalizedStrings.currency: '\$',
-    },
-    {
-      LocalizedStrings.code: 'IN',
-      LocalizedStrings.name: 'India',
-      LocalizedStrings.currency: '₹',
-    },
-    {
-      LocalizedStrings.code: 'GB',
-      LocalizedStrings.name: 'United Kingdom',
-      LocalizedStrings.currency: '£',
-    },
-    {
-      LocalizedStrings.code: 'JP',
-      LocalizedStrings.name: 'Japan',
-      LocalizedStrings.currency: '¥',
-    },
-    {
-      LocalizedStrings.code: 'FR',
-      LocalizedStrings.name: 'France',
-      LocalizedStrings.currency: '€',
-    },
-    {
-      LocalizedStrings.code: 'NP',
-      LocalizedStrings.name: 'Nepal',
-      LocalizedStrings.currency: 'Rs',
-    },
-  ];
-
-  String getFlagEmoji(String countryCode) {
-    return countryCode
-        .toUpperCase()
-        .codeUnits
-        .map((c) => String.fromCharCode(0x1F1E6 + c - 65))
-        .join();
-  }
-
-  String get selectedCurrency {
-    return _countries.firstWhere(
-          (c) => c[LocalizedStrings.code] == _selectedCountryCode,
-        )[LocalizedStrings.currency] ??
-        '';
-  }
-
-  String text = "";
 
   @override
   void initState() {
     super.initState();
-    text = widget.initialValue ?? widget.controller?.text ?? "";
     _isPositive = widget.initialSign;
   }
 
   @override
   Widget build(BuildContext context) {
+
+    final currencySymbol = context.watch<CurrencyProvider>().symbol;
     final inputColor = _isPositive ? Colors.lightGreen : Colors.redAccent;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(left: 10.0),
+          padding: const EdgeInsets.only(left: 10.0),
           child: Text(
             widget.labelText ?? "",
             style: TextStyle(
@@ -134,9 +87,7 @@ class _TransactionTextFieldState extends State<TransactionTextField> {
           autofocus: widget.autofocus,
           onChanged: (value) {
             widget.onChanged?.call(value);
-            setState(() {
-              text = value;
-            });
+            setState(() {});
           },
           onFieldSubmitted: widget.onFieldSubmitted,
           cursorColor: AppColors.of(context).primaryText,
@@ -144,8 +95,7 @@ class _TransactionTextFieldState extends State<TransactionTextField> {
           controller: widget.controller,
           keyboardType: widget.keyboardType,
           inputFormatters: widget.inputFormatters,
-          style:
-              widget.inputTextStyle?.copyWith(
+          style: widget.inputTextStyle?.copyWith(
                 color: widget.suffixEnabled ? inputColor : Colors.white,
               ) ??
               TextStyle(
@@ -153,30 +103,32 @@ class _TransactionTextFieldState extends State<TransactionTextField> {
                 fontSize: widget.suffixEnabled ? 30 : 20,
                 fontWeight: FontWeight.bold,
               ),
-
           textCapitalization: widget.textCapitalization,
           textInputAction: widget.textInputAction,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            hintStyle:
-                widget.hintStyle ??
-                titleLargeB(
-                  context,
-                )?.copyWith(color: AppColors.of(context).transactionPage),
-            prefixIcon: widget.prefixEnabled ? _buildCountryPrefix() : null,
-
-            suffixIcon: widget.suffixEnabled ? _buildToggleSuffix() : null,
+            hintStyle: widget.hintStyle ??
+                TextStyle(
+                  color: AppColors.of(context).transactionPage,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+            prefixIcon: widget.prefixEnabled
+                ? _buildCurrencyPrefix(currencySymbol)
+                : null,
+            suffixIcon:
+                widget.suffixEnabled ? _buildToggleSuffix() : null,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.transparent),
+              borderSide: const BorderSide(color: Colors.transparent),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.transparent),
+              borderSide: const BorderSide(color: Colors.transparent),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.transparent),
+              borderSide: const BorderSide(color: Colors.transparent),
             ),
           ),
         ),
@@ -184,63 +136,22 @@ class _TransactionTextFieldState extends State<TransactionTextField> {
     );
   }
 
-  Widget _buildCountryPrefix() {
-    return InkWell(
-      onTap: _showCountryPicker,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              selectedCurrency,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+  Widget _buildCurrencyPrefix(String symbol) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            symbol,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-
-  void _showCountryPicker() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return ListView(
-          children:
-              _countries.map((country) {
-                return ListTile(
-                  leading: Text(
-                    getFlagEmoji(country[LocalizedStrings.code]!),
-                    style: const TextStyle(fontSize: 30),
-                  ),
-                  title: Text(country[LocalizedStrings.name]!),
-                  trailing: Text(
-                    country[LocalizedStrings.currency]!,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 20,
-                    ),
-                  ),
-                  onTap: () {
-                    setState(
-                      () =>
-                          _selectedCountryCode =
-                              country[LocalizedStrings.code]!,
-                    );
-                    Navigator.pop(context);
-                  },
-                );
-              }).toList(),
-        );
-      },
     );
   }
 
@@ -292,6 +203,4 @@ class _TransactionTextFieldState extends State<TransactionTextField> {
       ),
     );
   }
-  
-  titleLargeB(BuildContext context) {}
 }

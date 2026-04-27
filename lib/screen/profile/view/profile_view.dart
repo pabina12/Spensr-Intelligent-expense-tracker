@@ -6,13 +6,14 @@ import 'package:provider/provider.dart';
 import 'package:spensr/screen/profile/view/Notification_screen.dart';
 import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
+import 'package:spensr/services/currency_service.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/services/transaction_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
-import 'package:spensr/screen/budget_management_screen.dart';
+import 'package:spensr/screen/home/budget/view/budget_management_screen.dart';
 import 'package:spensr/services/budget_service.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -257,7 +258,7 @@ class _AccountViewState extends State<AccountView> {
 
   ImageProvider _profileImageProvider(String url) {
     if (url.startsWith('http') || url.startsWith('https')) return NetworkImage(url);
-    // fallback to bundled asset for default or relative paths
+
     return const AssetImage('assets/images/logo.png');
   }
 
@@ -574,7 +575,10 @@ class _AccountViewState extends State<AccountView> {
         _menuItem(Icons.person_outline, "Personal Details", Colors.blueAccent, textColor, trailColor, () {
           _showEditProfileSheet(context, vm, isDark);
         }),
-        // "Choose a Plan" removed per request
+        _menuItem(Icons.currency_exchange, "Currency", Colors.tealAccent, textColor, trailColor, () {
+  _showCurrencySheet(context, isDark);
+}),
+       
         _menuItem(Icons.savings_outlined, "Budget Limits", Colors.greenAccent, textColor, trailColor, () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => BudgetManagementScreen(email: vm.email)));
         }),
@@ -662,7 +666,113 @@ class _AccountViewState extends State<AccountView> {
       ),
     );
   }
+void _showCurrencySheet(BuildContext context, bool isDark) {
+  final currencies = CurrencyProvider.supportedCurrencies;
+  final current = context.read<CurrencyProvider>().code;
 
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: isDark ? const Color(0xFF161B30) : Colors.white,
+    isScrollControlled: true,                          
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) {
+
+      final maxHeight = MediaQuery.of(ctx).size.height * 0.75;
+
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── drag handle ────────────────────────────────────────
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white24 : Colors.black12,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                'Select Currency',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Colors.black,
+                ),
+              ),
+              const SizedBox(height: 16),
+           
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: currencies.length,
+                  itemBuilder: (_, i) {
+                    final c = currencies[i];
+                    final isSelected = c['code'] == current;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFF6366F1).withOpacity(0.15)
+                              : (isDark ? Colors.white10 : Colors.black12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          c['symbol']!,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: isSelected
+                                ? const Color(0xFF6366F1)
+                                : (isDark ? Colors.white : Colors.black),
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        c['name']!,
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        c['code']!,
+                        style: TextStyle(
+                          color: isDark ? Colors.white38 : Colors.black38,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_circle_rounded,
+                              color: Color(0xFF6366F1))
+                          : null,
+                      onTap: () async {
+                        await context.read<CurrencyProvider>().setCurrency(c);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
   void _confirmLogout(BuildContext context, ProfileViewModel vm) {
     final isDark    = context.read<AppThemeManager>().isDark;
     final notifVm   = context.read<NotificationViewModel>();

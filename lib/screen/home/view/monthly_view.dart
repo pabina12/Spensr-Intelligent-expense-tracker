@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spensr/services/currency_service.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/home/viewmodel/home_viewmodel.dart';
 import 'package:spensr/services/transaction_service.dart';
@@ -10,26 +11,26 @@ class MonthlyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final homeViewModel = Provider.of<HomeViewModel>(context);
+    final colors             = AppColors.of(context);
+    final currency           = context.watch<CurrencyProvider>().symbol;
+    final homeViewModel      = Provider.of<HomeViewModel>(context);
     Provider.of<TransactionService>(context);
 
-    final monthlyExpense = homeViewModel.getMonthlyExpense(context);
-    final monthlyIncome = homeViewModel.getMonthlyIncome(context);
+    final monthlyExpense      = homeViewModel.getMonthlyExpense(context);
+    final monthlyIncome       = homeViewModel.getMonthlyIncome(context);
     final monthlyTransactions = homeViewModel.getMonthlyTransactions(context);
-    final monthlyChartData = homeViewModel.getMonthlyChartData(context);
+    final monthlyChartData    = homeViewModel.getMonthlyChartData(context);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Month navigator ─────────────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: colors.containerBG,
-              borderRadius: BorderRadius.circular(16),
-            ),
+                color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -41,11 +42,14 @@ class MonthlyView extends StatelessWidget {
                   children: [
                     Text(
                       '${homeViewModel.getMonthName()} ${homeViewModel.selectedDate.year}',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.primaryText),
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: colors.primaryText),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Total: \$${(monthlyIncome - monthlyExpense).toStringAsFixed(2)}',
+                      'Total: $currency${(monthlyIncome - monthlyExpense).toStringAsFixed(2)}',
                       style: TextStyle(fontSize: 14, color: colors.disabledText),
                     ),
                   ],
@@ -62,19 +66,24 @@ class MonthlyView extends StatelessWidget {
 
           const SizedBox(height: 20),
 
+          // ── Expense / Income cards ───────────────────────────────────────
           Row(
             children: [
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(
+                      color: colors.containerBG,
+                      borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Expense", style: TextStyle(fontSize: 14, color: colors.disabledText)),
+                      Text("Expense",
+                          style: TextStyle(fontSize: 14, color: colors.disabledText)),
                       const SizedBox(height: 4),
-                      Text("-\$${monthlyExpense.toStringAsFixed(2)}",
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.red)),
+                      Text("-$currency${monthlyExpense.toStringAsFixed(2)}",
+                          style: const TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.w700, color: Colors.red)),
                     ],
                   ),
                 ),
@@ -83,14 +92,18 @@ class MonthlyView extends StatelessWidget {
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(
+                      color: colors.containerBG,
+                      borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Income", style: TextStyle(fontSize: 14, color: colors.disabledText)),
+                      Text("Income",
+                          style: TextStyle(fontSize: 14, color: colors.disabledText)),
                       const SizedBox(height: 4),
-                      Text("+\$${monthlyIncome.toStringAsFixed(2)}",
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.green)),
+                      Text("+$currency${monthlyIncome.toStringAsFixed(2)}",
+                          style: const TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.w700, color: Colors.green)),
                     ],
                   ),
                 ),
@@ -102,8 +115,10 @@ class MonthlyView extends StatelessWidget {
 
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
-            child: _buildMonthlyChart(monthlyChartData, monthlyIncome, monthlyExpense, colors),
+            decoration: BoxDecoration(
+                color: colors.containerBG, borderRadius: BorderRadius.circular(16)),
+            child: _buildMonthlyChart(
+                monthlyChartData, monthlyIncome, monthlyExpense, colors, currency),
           ),
 
           const SizedBox(height: 24),
@@ -112,7 +127,8 @@ class MonthlyView extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('This Month',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: colors.primaryText)),
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w600, color: colors.primaryText)),
               if (monthlyTransactions.isNotEmpty)
                 Text("${monthlyTransactions.length} transactions",
                     style: TextStyle(fontSize: 14, color: colors.disabledText)),
@@ -120,6 +136,7 @@ class MonthlyView extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
+          // ── Transaction list ────────────────────────────────────────────
           Consumer<TransactionService>(
             builder: (context, service, child) {
               if (service.isLoading) {
@@ -130,7 +147,6 @@ class MonthlyView extends StatelessWidget {
                   ),
                 );
               }
-
               if (monthlyTransactions.isEmpty) {
                 return Container(
                   padding: const EdgeInsets.all(32),
@@ -146,46 +162,54 @@ class MonthlyView extends StatelessWidget {
               }
 
               return Column(
-                children: monthlyTransactions.take(10).map((transaction) {
-                  final isIncome = transaction.isIncome ?? false;
-                  final icon = isIncome ? Icons.arrow_downward : Icons.arrow_upward;
-                  final iconColor = isIncome ? Colors.green : Colors.red;
-                  final amountColor = isIncome ? Colors.green : Colors.red;
-                  final date = transaction.createdAt != null
-                      ? DateFormat('MMM d').format(transaction.createdAt!)
+                children: monthlyTransactions.take(10).map((tx) {
+                  final isIncome   = tx.isIncome ?? false;
+                  final iconColor  = isIncome ? Colors.green : Colors.red;
+                  final date       = tx.createdAt != null
+                      ? DateFormat('MMM d').format(tx.createdAt!)
                       : '';
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: colors.containerBG, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(
+                        color: colors.containerBG,
+                        borderRadius: BorderRadius.circular(12)),
                     child: Row(
                       children: [
                         Container(
-                          width: 40,
-                          height: 40,
+                          width: 40, height: 40,
                           decoration: BoxDecoration(
                             color: iconColor.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(icon, color: iconColor),
+                          child: Icon(
+                              isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+                              color: iconColor),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(transaction.title ?? 'No Title',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: colors.primaryText)),
+                              Text(tx.title ?? 'No Title',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.primaryText)),
                               const SizedBox(height: 4),
-                              Text('${transaction.category ?? 'No Category'} • $date',
-                                  style: TextStyle(fontSize: 14, color: colors.disabledText)),
+                              Text('${tx.category ?? 'No Category'} • $date',
+                                  style: TextStyle(
+                                      fontSize: 14, color: colors.disabledText)),
                             ],
                           ),
                         ),
                         Text(
-                          "${isIncome ? '+' : '-'}\$${transaction.amount?.toStringAsFixed(2) ?? '0.00'}",
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: amountColor),
+                          "${isIncome ? '+' : '-'}$currency${tx.amount?.toStringAsFixed(2) ?? '0.00'}",
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: iconColor),
                         ),
                       ],
                     ),
@@ -204,32 +228,41 @@ class MonthlyView extends StatelessWidget {
     double totalIncome,
     double totalExpense,
     AppColors colors,
+    String currency,
   ) {
     if (chartData.isEmpty) {
-      return Center(child: Text('No data for this month', style: TextStyle(color: colors.disabledText)));
+      return Center(
+          child: Text('No data for this month',
+              style: TextStyle(color: colors.disabledText)));
     }
 
-    final maxValue = chartData.values.isNotEmpty
+    final maxValue   = chartData.values.isNotEmpty
         ? chartData.values.reduce((a, b) => a > b ? a : b)
         : 100;
-
-    final weeks = chartData.keys.toList();
-    final weekCount = weeks.length;
+    final weeks      = chartData.keys.toList();
+    final weekCount  = weeks.length;
     final incomePerWeek = weekCount > 0 ? totalIncome / weekCount : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text("Monthly Spending by Week",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.primaryText)),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w600, color: colors.primaryText)),
         const SizedBox(height: 8),
         Row(
           children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(2))),
+            Container(
+                width: 10, height: 10,
+                decoration: BoxDecoration(
+                    color: Colors.red, borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: 4),
             Text("Expense", style: TextStyle(fontSize: 11, color: colors.disabledText)),
             const SizedBox(width: 12),
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(2))),
+            Container(
+                width: 10, height: 10,
+                decoration: BoxDecoration(
+                    color: Colors.green, borderRadius: BorderRadius.circular(2))),
             const SizedBox(width: 4),
             Text("Income", style: TextStyle(fontSize: 11, color: colors.disabledText)),
           ],
@@ -241,9 +274,11 @@ class MonthlyView extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: chartData.entries.map((entry) {
-              final combinedMax = maxValue > incomePerWeek ? maxValue : incomePerWeek;
-              final double expenseHeight = combinedMax > 0 ? (entry.value / combinedMax) * 120 : 0;
-              final double incomeHeight = combinedMax > 0 ? (incomePerWeek / combinedMax) * 120 : 0;
+              final combinedMax    = maxValue > incomePerWeek ? maxValue : incomePerWeek;
+              final expenseHeight  =
+                  combinedMax > 0 ? (entry.value / combinedMax) * 120 : 0.0;
+              final incomeHeight   =
+                  combinedMax > 0 ? (incomePerWeek / combinedMax) * 120 : 0.0;
 
               return Column(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -255,13 +290,15 @@ class MonthlyView extends StatelessWidget {
                       Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Text("\$${entry.value.toStringAsFixed(0)}",
+                          Text("$currency${entry.value.toStringAsFixed(0)}",
                               style: TextStyle(fontSize: 8, color: colors.disabledText)),
                           const SizedBox(height: 4),
                           Container(
                             width: 14,
                             height: expenseHeight.clamp(4.0, 120.0),
-                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)),
+                            decoration: BoxDecoration(
+                                color: Colors.red,
+                                borderRadius: BorderRadius.circular(4)),
                           ),
                         ],
                       ),
@@ -269,20 +306,23 @@ class MonthlyView extends StatelessWidget {
                       Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Text("\$${incomePerWeek.toStringAsFixed(0)}",
+                          Text("$currency${incomePerWeek.toStringAsFixed(0)}",
                               style: TextStyle(fontSize: 8, color: colors.disabledText)),
                           const SizedBox(height: 4),
                           Container(
                             width: 14,
                             height: incomeHeight.clamp(4.0, 120.0),
-                            decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(4)),
+                            decoration: BoxDecoration(
+                                color: Colors.green,
+                                borderRadius: BorderRadius.circular(4)),
                           ),
                         ],
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(entry.key, style: TextStyle(fontSize: 12, color: colors.disabledText)),
+                  Text(entry.key,
+                      style: TextStyle(fontSize: 12, color: colors.disabledText)),
                 ],
               );
             }).toList(),

@@ -48,7 +48,27 @@ exports.activateTrial = async (req, res, next) => {
           : 'Trial is only available for accounts with no current plan.',
       });
     }
+ const hasActivePlan =
+      user.plan !== 'none' &&
+      user.plan !== 'free' &&
+      user.isPremium &&
+      (user.planExpiryDate === null || new Date() < new Date(user.planExpiryDate));
 
+    if (hasActivePlan) {
+      return res.status(400).json({
+        message: user.plan === 'trial'
+          ? 'You already have an active trial.'
+          : `You already have an active ${user.plan} plan. Trial is only available once it expires.`,
+      });
+    }
+
+    
+    const alreadyUsedTrial = user.paymentHistory?.some(p => p.plan === 'trial');
+    if (alreadyUsedTrial) {
+      return res.status(400).json({
+        message: 'You have already used your free trial. Please choose a paid plan.',
+      });
+    }
     const now        = new Date();
     const expiryDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
@@ -99,6 +119,16 @@ exports.initiate = async (req, res, next) => {
       return res.status(400).json({ message: 'Trial is free — use /activate-trial instead.' });
 
     const user = req.user;
+     const hasActivePlan = user.isPremium &&
+      user.plan !== 'none' &&
+      user.plan !== 'free' &&
+      (user.planExpiryDate === null || new Date() < new Date(user.planExpiryDate));
+
+    if (hasActivePlan) {
+      return res.status(400).json({
+        message: `You already have an active ${user.plan} plan. You can upgrade once it expires.`,
+      });
+    }
     if (user.plan === planKey && user.isPremium)
       return res.status(400).json({ message: `You already have an active ${config.label} plan.` });
 

@@ -224,13 +224,11 @@ exports.googleSignIn = async (req, res) => {
       if (dirty) await user.save();
     }
 
-    // ── Write to Firestore using Firebase UID as the doc key ──────────────
-    // merge:true preserves any existing fcmToken set by the Flutter client
     await upsertFirestoreUser(decoded.uid, {
       email,
       name:    decoded.name || user.name || "User",
       mongoId: user._id.toString(),
-      // Do NOT overwrite fcmToken here — Flutter sets it on first launch
+      
     });
 
     const accessToken = signToken(user._id.toString());
@@ -289,10 +287,7 @@ exports.updateFcmToken = async (req, res) => {
       { new: true }
     );
 
-    // ── Keep Firestore fcmToken in sync ───────────────────────────────────
-    // For Google users the doc key is the Firebase UID; for email users it's
-    // the MongoDB _id. We store mongoId on every doc so we can query either way,
-    // but update by whichever key we know here.
+    
     if (user) {
       const docId = user.firebaseUid || user._id.toString();
       await upsertFirestoreUser(docId, { fcmToken });

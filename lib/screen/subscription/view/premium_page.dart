@@ -31,7 +31,44 @@ class _PremiumPageState extends State<PremiumPage> {
     _pageController.dispose();
     super.dispose();
   }
+void _showBlockedDialog(String currentPlan, String timeLeft) {
+  final isDark    = context.read<AppThemeManager>().isDark;
+  final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
+  final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+  final subColor  = isDark ? Colors.white70 : Colors.black54;
 
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: bgColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_clock, color: Colors.orangeAccent, size: 60),
+          const SizedBox(height: 16),
+          Text(
+            'Plan Already Active',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'You\'re currently on the ${currentPlan.toUpperCase()} plan ($timeLeft).\n\nYou can switch plans once your current plan expires.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: subColor, fontSize: 13),
+          ),
+          const SizedBox(height: 24),
+          CustomGradientButton(
+            onPressed: () => Navigator.pop(ctx),
+            buttonLabel: 'Got it',
+            borderRadius: 20,
+          ),
+        ],
+      ),
+    ),
+  );
+}
   final List<Map<String, dynamic>> plans = [
     {
       'title':        '7 Day Trial',
@@ -101,6 +138,7 @@ class _PremiumPageState extends State<PremiumPage> {
       'isFree':       false,
       'gradient':     [const Color(0xFF7209B7), const Color(0xFF4361EE)],
     },
+    
   ];
 
   Future<String?> _getToken() async {
@@ -136,44 +174,68 @@ class _PremiumPageState extends State<PremiumPage> {
   Future<void> _onPlanSelected(Map<String, dynamic> plan) async {
     final loggedIn = await _checkLogin();
     if (!loggedIn) return;
+     final vm = context.read<ProfileViewModel>();
+  final hasActivePlan = vm.isPremium &&
+      vm.planKey != 'none' &&
+      vm.planKey != 'free' &&
+      vm.timeLeft != 'Expired';
+
+  if (hasActivePlan && plan['isFree'] != true) {
+    _showBlockedDialog(vm.planKey, vm.timeLeft);
+    return;
+  }
+
+  if (plan['isFree'] == true) {
+    await _activateTrial();
+  } else {
+    if (mounted) _showActualPaymentSheet(plan);
+  }
     if (plan['isFree'] == true) {
       await _activateTrial();
     } else {
       if (mounted) _showActualPaymentSheet(plan);
     }
+    
   }
 
   Future<void> _activateTrial() async {
+  if (!mounted) return;
+  setState(() => _isLoading = true);
+  try {
+    final token = await _getToken();
+    if (token == null) { _showLoginRequiredDialog(); return; }
+    final response = await http.post(
+      Uri.parse('$_baseUrl/payment/activate-trial'),
+      headers: {
+        'Content-Type':  'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    ).timeout(const Duration(seconds: 15));
     if (!mounted) return;
-    setState(() => _isLoading = true);
-    try {
-      final token = await _getToken();
-      if (token == null) { _showLoginRequiredDialog(); return; }
-      final response = await http.post(
-        Uri.parse('$_baseUrl/payment/activate-trial'),
-        headers: {
-          'Content-Type':  'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      ).timeout(const Duration(seconds: 15));
-      if (!mounted) return;
-      if (response.statusCode == 200) {
-        await context.read<ProfileViewModel>().refreshAfterPurchase();
-        _showSuccessDialog(
-          title: '🎉 Trial Started!',
-          body:  'Your 7-day free trial is now active.\nEnjoy Spensr Premium!',
-        );
+    if (response.statusCode == 200) {
+      await context.read<ProfileViewModel>().refreshAfterPurchase();
+      _showSuccessDialog(
+        title: '🎉 Trial Started!',
+        body:  'Your 7-day free trial is now active.\nEnjoy Spensr Premium!',
+      );
+    } else {
+      final err = jsonDecode(response.body);
+      final message = err['message'] ?? '';
+
+      if (message.contains('no current plan') || message.contains('active')) {
+        final vm = context.read<ProfileViewModel>();
+        _showBlockedDialog(vm.planKey, vm.timeLeft);
       } else {
-        final err = jsonDecode(response.body);
-        _showSnackBar(err['message'] ?? 'Could not activate trial.');
+        _showSnackBar(message.isNotEmpty ? message : 'Could not activate trial.');
       }
-    } catch (e) {
-      debugPrint('❌ Trial error: $e');
-      if (mounted) _showSnackBar('Network error. Please try again.');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
+  } catch (e) {
+    debugPrint('❌ Trial error: $e');
+    if (mounted) _showSnackBar('Network error. Please try again.');
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
   }
+}
 
   Future<void> _activatePremium(String planLabel) async {
     if (!mounted) return;

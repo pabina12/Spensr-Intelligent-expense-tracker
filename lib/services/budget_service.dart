@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
-import 'package:spensr/screen/text_transaction/viewmodel/budget_model.dart';
+import 'package:spensr/screen/home/budget/viewmodel/budget_model.dart';
 
 class BudgetService extends ChangeNotifier {
   static final String _baseUrl = ApiConfig.baseUrl + '/api';
@@ -182,9 +182,12 @@ class BudgetService extends ChangeNotifier {
         notifyListeners();
         return budget;
       } else {
-        final error = jsonDecode(response.body);
-        throw Exception(error['message'] ?? 'Failed to create budget');
-      }
+  debugPrint('❌ CREATE BUDGET FAILED');
+  debugPrint('   Status: ${response.statusCode}');
+  debugPrint('   Body: ${response.body}');    
+  final error = jsonDecode(response.body);
+  throw Exception(error['message'] ?? 'Failed to create budget: ${response.statusCode} — ${response.body}');
+}
     } on SocketException catch (e) {
       print('SocketException creating budget: $e');
       throw Exception('Network error: cannot reach server (${e.message})');
@@ -203,6 +206,7 @@ class BudgetService extends ChangeNotifier {
     double? limitAmount,
     int? alertThreshold,
     bool? alertsEnabled,
+    String? period,
   }) async {
     try {
       final token = await TokenService.getToken();
@@ -346,10 +350,24 @@ class BudgetService extends ChangeNotifier {
       rethrow;
     }
   }
+void checkAndNotifyAlerts({
+  required void Function(BudgetModel budget) onAlert,
+}) {
+  for (final budget in _budgets) {
+    final alertsEnabled = budget.alertsEnabled ?? false;
+    final alreadySent   = budget.alertSent    ?? false;
 
+    if (!alertsEnabled) continue;
+    if (alreadySent)    continue;
+    if (!budget.isNearLimit && !budget.isExceeded) continue;
+
+    onAlert(budget);
+  }
+}
   // Clear error
   void clearError() {
     _error = null;
     notifyListeners();
   }
+
 }

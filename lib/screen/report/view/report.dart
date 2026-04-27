@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
+import 'package:spensr/services/currency_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 
 class TransactionReportView extends StatefulWidget {
@@ -19,10 +20,10 @@ class _TransactionReportViewState extends State<TransactionReportView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String selectedFilter = "All";
-  String timeRange = "Weekly";
-  DateTime startDate = DateTime.now().subtract(const Duration(days: 7));
-  DateTime endDate = DateTime.now();
-  bool _isExporting = false;
+  String timeRange      = "Weekly";
+  DateTime startDate    = DateTime.now().subtract(const Duration(days: 7));
+  DateTime endDate      = DateTime.now();
+  bool _isExporting     = false;
 
   @override
   void initState() {
@@ -37,7 +38,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
   void _updateTimeRange(String range) {
     setState(() {
       timeRange = range;
-      endDate = DateTime.now();
+      endDate   = DateTime.now();
       if (range == "Daily") {
         startDate = DateTime.now();
       } else if (range == "Weekly") {
@@ -78,7 +79,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
   Future<int> _getAndroidSdkInt() async {
     try {
       final deviceInfo = DeviceInfoPlugin();
-      final android = await deviceInfo.androidInfo;
+      final android    = await deviceInfo.androidInfo;
       return android.version.sdkInt;
     } catch (_) {
       return 30;
@@ -89,7 +90,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     final sdk = await _getAndroidSdkInt();
 
     if (sdk >= 30) {
-      // Android 11+ — needs MANAGE_EXTERNAL_STORAGE
       final status = await Permission.manageExternalStorage.request();
       if (!status.isGranted) {
         if (!mounted) return false;
@@ -105,10 +105,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
       }
       return true;
     } else if (sdk >= 29) {
-      // Android 10 — scoped storage, no permission needed for Downloads
       return true;
     } else {
-      // Android 9 and below
       final status = await Permission.storage.request();
       if (!status.isGranted) {
         if (!mounted) return false;
@@ -145,12 +143,11 @@ class _TransactionReportViewState extends State<TransactionReportView>
       final buffer = StringBuffer();
       buffer.writeln('Date,Title,Category,Amount,Type');
       for (final t in filteredList) {
-        final date = DateFormat('yyyy-MM-dd HH:mm')
-            .format(t.createdAt ?? DateTime.now());
-        final title = (t.title ?? 'Untitled').replaceAll(',', ' ');
+        final date     = DateFormat('yyyy-MM-dd HH:mm').format(t.createdAt ?? DateTime.now());
+        final title    = (t.title ?? 'Untitled').replaceAll(',', ' ');
         final category = (t.category ?? 'Other').replaceAll(',', ' ');
-        final amount = (t.amount ?? 0.0).toStringAsFixed(2);
-        final type = (t.isIncome ?? false) ? 'Income' : 'Expense';
+        final amount   = (t.amount ?? 0.0).toStringAsFixed(2);
+        final type     = (t.isIncome ?? false) ? 'Income' : 'Expense';
         buffer.writeln('$date,$title,$category,$amount,$type');
       }
 
@@ -159,9 +156,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
         await downloadsDir.create(recursive: true);
       }
 
-      final filename =
-          'report-${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
-      final file = File('${downloadsDir.path}/$filename');
+      final filename = 'report-${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+      final file     = File('${downloadsDir.path}/$filename');
       await file.writeAsString(buffer.toString());
 
       if (!mounted) return;
@@ -187,7 +183,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.watch<AppThemeManager>().isDark;
+    final isDark    = context.watch<AppThemeManager>().isDark;
+    final currency  = context.watch<CurrencyProvider>().symbol; 
 
     final bgColor         = isDark ? const Color(0xFF07132E) : const Color(0xFFF0F4FF);
     final headerColor     = isDark ? Colors.white             : const Color(0xFF1A1D23);
@@ -205,10 +202,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
             final filteredList = viewModel.transactions.where((t) {
               final tDate = DateTime(
                   t.createdAt!.year, t.createdAt!.month, t.createdAt!.day);
-              final sDate =
-                  DateTime(startDate.year, startDate.month, startDate.day);
-              final eDate =
-                  DateTime(endDate.year, endDate.month, endDate.day);
+              final sDate = DateTime(startDate.year, startDate.month, startDate.day);
+              final eDate = DateTime(endDate.year, endDate.month, endDate.day);
               final matchesDate = tDate.isAtSameMomentAs(sDate) ||
                   tDate.isAtSameMomentAs(eDate) ||
                   (tDate.isAfter(sDate) && tDate.isBefore(eDate));
@@ -234,7 +229,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 10),
-                  // ── Header row with export button ──
+
+                  // ── Header ──────────────────────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -253,20 +249,16 @@ class _TransactionReportViewState extends State<TransactionReportView>
                               margin: const EdgeInsets.only(right: 10),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1)
-                                    .withValues(alpha: 0.15),
+                                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                    color: const Color(0xFF6366F1)
-                                        .withValues(alpha: 0.3)),
+                                    color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
                               ),
                               child: _isExporting
                                   ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
+                                      width: 16, height: 16,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Color(0xFF6366F1)),
+                                          strokeWidth: 2, color: Color(0xFF6366F1)),
                                     )
                                   : const Icon(Icons.download_rounded,
                                       color: Color(0xFF6366F1), size: 18),
@@ -277,6 +269,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
                       ),
                     ],
                   ),
+
                   const SizedBox(height: 15),
                   _buildTypeFilters(filterUnselBG, filterUnselText),
                   const SizedBox(height: 20),
@@ -289,11 +282,11 @@ class _TransactionReportViewState extends State<TransactionReportView>
                   _buildDatePickerRow(cardColor, headerColor, subColor),
                   const SizedBox(height: 20),
 
+                  // ── Tab bar ─────────────────────────────────────────────
                   Container(
                     height: 45,
                     decoration: BoxDecoration(
-                        border:
-                            Border(bottom: BorderSide(color: tabDivider))),
+                        border: Border(bottom: BorderSide(color: tabDivider))),
                     child: TabBar(
                       controller: _tabController,
                       indicatorColor: const Color(0xFF00D1FF),
@@ -302,7 +295,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
                       dividerColor: Colors.transparent,
                       tabs: const [
                         Tab(text: 'Transactions'),
-                        Tab(text: 'Visuals')
+                        Tab(text: 'Visuals'),
                       ],
                     ),
                   ),
@@ -311,9 +304,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
                     child: TabBarView(
                       controller: _tabController,
                       children: [
-                        _buildSpendingList(filteredList, headerColor, subColor),
-                        _buildCategoryChart(
-                            categoryData, totalInTab, headerColor, subColor),
+                        _buildSpendingList(filteredList, headerColor, subColor, currency),
+                        _buildCategoryChart(categoryData, totalInTab, headerColor, subColor, currency),
                       ],
                     ),
                   ),
@@ -326,27 +318,23 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
+  // ── Time toggle ────────────────────────────────────────────────────────────
   Widget _buildTimeToggle(bool isDark) {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white10
-            : Colors.black.withValues(alpha: 0.05),
+        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: ["Daily", "Weekly", "Monthly"].map((range) {
-          bool isSelected = timeRange == range;
+          final isSelected = timeRange == range;
           return GestureDetector(
             onTap: () => _updateTimeRange(range),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF6366F1)
-                    : Colors.transparent,
+                color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -366,18 +354,18 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
+  // ── Transaction list tab ───────────────────────────────────────────────────
   Widget _buildSpendingList(
-      List<dynamic> list, Color textColor, Color subColor) {
+      List<dynamic> list, Color textColor, Color subColor, String currency) {
     if (list.isEmpty) {
       return Center(
-          child:
-              Text("No records found", style: TextStyle(color: subColor)));
+          child: Text("No records found", style: TextStyle(color: subColor)));
     }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 15),
       itemCount: list.length,
       itemBuilder: (context, index) {
-        final t = list[index];
+        final t        = list[index];
         final isIncome = t.isIncome ?? false;
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -387,7 +375,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
               borderRadius: BorderRadius.circular(12)),
           child: Row(
             children: [
-              _getCategoryEmoji(t.category ?? "General",
+              _getCategoryEmoji(
+                  t.category ?? "General",
                   _getCategoryColor(t.category ?? "General")),
               const SizedBox(width: 15),
               Expanded(
@@ -396,22 +385,18 @@ class _TransactionReportViewState extends State<TransactionReportView>
                   children: [
                     Text(t.title ?? "Untitled",
                         style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.bold)),
+                            color: textColor, fontWeight: FontWeight.bold)),
                     Text(
-                        DateFormat('MMM dd, hh:mm a').format(
-                            t.createdAt ?? DateTime.now()),
-                        style:
-                            TextStyle(color: subColor, fontSize: 11)),
+                        DateFormat('MMM dd, hh:mm a')
+                            .format(t.createdAt ?? DateTime.now()),
+                        style: TextStyle(color: subColor, fontSize: 11)),
                   ],
                 ),
               ),
               Text(
-                "${isIncome ? '+' : '-'}\$${(t.amount ?? 0.0).toStringAsFixed(2)}",
+                "${isIncome ? '+' : '-'}$currency${(t.amount ?? 0.0).toStringAsFixed(2)}",
                 style: TextStyle(
-                    color: isIncome
-                        ? Colors.greenAccent
-                        : Colors.redAccent,
+                    color: isIncome ? Colors.greenAccent : Colors.redAccent,
                     fontWeight: FontWeight.bold),
               ),
             ],
@@ -421,8 +406,9 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
+  // ── Pie chart + legend tab ─────────────────────────────────────────────────
   Widget _buildCategoryChart(Map<String, double> data, double total,
-      Color textColor, Color subColor) {
+      Color textColor, Color subColor, String currency) {
     if (data.isEmpty) {
       return Center(
           child: Text("No data to visualize",
@@ -450,11 +436,10 @@ class _TransactionReportViewState extends State<TransactionReportView>
           child: ListView(
             children: data.entries
                 .map((e) => _ReportCategoryRow(
-                      label: e.key,
-                      amount: "\$${e.value.toStringAsFixed(2)}",
-                      percent:
-                          "${(e.value / total * 100).toStringAsFixed(1)}%",
-                      color: _getCategoryColor(e.key),
+                      label:     e.key,
+                      amount:    "$currency${e.value.toStringAsFixed(2)}",
+                      percent:   "${(e.value / total * 100).toStringAsFixed(1)}%",
+                      color:     _getCategoryColor(e.key),
                       textColor: textColor,
                     ))
                 .toList(),
@@ -464,14 +449,14 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
+  // ── Helpers ────────────────────────────────────────────────────────────────
   Widget _getCategoryEmoji(String name, Color color) {
     String emoji = "💰";
-    if (name.toLowerCase().contains('food')) emoji = "🍕";
+    if (name.toLowerCase().contains('food'))      emoji = "🍕";
     else if (name.toLowerCase().contains('transport')) emoji = "🚗";
-    else if (name.toLowerCase().contains('shopping')) emoji = "🛍️";
+    else if (name.toLowerCase().contains('shopping'))  emoji = "🛍️";
     return Container(
-      width: 40,
-      height: 40,
+      width: 40, height: 40,
       decoration: BoxDecoration(
           color: color.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(8)),
@@ -488,12 +473,9 @@ class _TransactionReportViewState extends State<TransactionReportView>
           onTap: () => setState(() => selectedFilter = type),
           child: Container(
             margin: const EdgeInsets.only(right: 10),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF6366F1)
-                    : unselBG,
+                color: isSelected ? const Color(0xFF6366F1) : unselBG,
                 borderRadius: BorderRadius.circular(20)),
             child: Text(type,
                 style: TextStyle(
@@ -515,8 +497,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
             subColor, () => _selectDate(context, true)),
         const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Icon(Icons.arrow_forward,
-                size: 14, color: Colors.blueAccent)),
+            child: Icon(Icons.arrow_forward, size: 14, color: Colors.blueAccent)),
         _buildDateBox("TO", df.format(endDate), cardColor, textColor,
             subColor, () => _selectDate(context, false)),
       ],
@@ -533,8 +514,8 @@ class _TransactionReportViewState extends State<TransactionReportView>
           decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                  color: subColor.withValues(alpha: 0.1))),
+              border:
+                  Border.all(color: subColor.withValues(alpha: 0.1))),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -557,41 +538,44 @@ class _TransactionReportViewState extends State<TransactionReportView>
   }
 }
 
+// ── Category legend row ────────────────────────────────────────────────────
 class _ReportCategoryRow extends StatelessWidget {
   final String label, amount, percent;
   final Color color, textColor;
-  const _ReportCategoryRow(
-      {required this.label,
-      required this.amount,
-      required this.percent,
-      required this.color,
-      required this.textColor});
+
+  const _ReportCategoryRow({
+    required this.label,
+    required this.amount,
+    required this.percent,
+    required this.color,
+    required this.textColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
-        Container(
-            width: 10,
-            height: 10,
-            decoration:
-                BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 12),
-        Text(label,
-            style: TextStyle(
-                color: textColor.withValues(alpha: 0.7), fontSize: 13)),
-        const Spacer(),
-        Text(amount,
-            style: TextStyle(
-                color: textColor, fontWeight: FontWeight.bold)),
-        const SizedBox(width: 10),
-        Text(percent,
-            style: const TextStyle(
-                color: Colors.blueAccent,
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
-      ]),
+      child: Row(
+        children: [
+          Container(
+              width: 10, height: 10,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 12),
+          Text(label,
+              style: TextStyle(
+                  color: textColor.withValues(alpha: 0.7), fontSize: 13)),
+          const Spacer(),
+          Text(amount,
+              style:
+                  TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 10),
+          Text(percent,
+              style: const TextStyle(
+                  color: Colors.blueAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
     );
   }
 }

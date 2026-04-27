@@ -62,7 +62,6 @@ class BudgetCheckDialog extends StatelessWidget {
         final issues = (result['issues'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
 
         if (canProceed) {
-          // No budget issues, proceed directly
           WidgetsBinding.instance.addPostFrameCallback((_) {
             Navigator.pop(context);
             onProceed();
@@ -70,7 +69,6 @@ class BudgetCheckDialog extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        // Budget issues detected
         return AlertDialog(
           title: const Text('⚠️ Budget Alert'),
           content: SingleChildScrollView(
@@ -151,7 +149,6 @@ class BudgetCheckDialog extends StatelessWidget {
   }
 }
 
-// Helper function to show budget check
 Future<bool?> showBudgetCheckDialog({
   required BuildContext context,
   required String email,
