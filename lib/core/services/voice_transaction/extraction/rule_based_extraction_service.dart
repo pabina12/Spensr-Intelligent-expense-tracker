@@ -1,4 +1,3 @@
-
 import 'package:injectable/injectable.dart';
 import 'package:spensr/core/services/voice_transaction/extraction/transaction_extraction_service.dart';
 import 'package:spensr/core/services/voice_transaction/models/extracted_transaction.dart';
@@ -37,23 +36,23 @@ class RuleBasedExtractionService implements TransactionExtractionService {
 
   // ── Nepali keyword lists (Devanagari) ─────────────────────────────────────
   static const _nepaliExpenseKeywords = [
-    'खर्च',   
-    'तिरें',  
-    'किनें',  
-    'लिएँ',   
-    'गरें',   
-    'खाएँ',   
-    'किनमेल', 
+    'खर्च',
+    'तिरें',
+    'किनें',
+    'लिएँ',
+    'गरें',
+    'खाएँ',
+    'किनमेल',
   ];
 
   static const _nepaliIncomeKeywords = [
-    'पाएँ',     
-    'कमाएँ',   
-    'तलब',     
-    'आम्दानी', 
-    'बोनस',    
-    'जम्मा',   
-    'फिर्ता',  
+    'पाएँ',
+    'कमाएँ',
+    'तलब',
+    'आम्दानी',
+    'बोनस',
+    'जम्मा',
+    'फिर्ता',
   ];
 
   static const _noiseWords = [
@@ -79,8 +78,12 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     'yesterday',
   ];
 
+  // FIX: digits are REQUIRED before the optional currency suffix.
+  // The second alternative uses \b so bare currency words (e.g. "dollar")
+  // never match on their own.
   static final _amountRegex = RegExp(
-    r'(?:[\$₹£€¥रु])\s*(\d+[\.,]?\d*)|(\d+[\.,]?\d*)\s*(?:dollars?|rupees?|rs\.?|npr|usd|gbp|eur|bucks?|रुपैयाँ|रु\.?)?',
+    r'(?:[\$₹£€¥रु])\s*(\d+[\.,]?\d*)'
+    r'|(\d+[\.,]?\d+|\d+)\s*(?:dollars?|rupees?|rs\.?|npr|usd|gbp|eur|bucks?|रुपैयाँ|रु\.?)\b',
     caseSensitive: false,
   );
 
@@ -91,7 +94,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
   Future<ExtractedTransaction> extract(
     String text,
     List<Category> categories, {
-    String language = 'en-US', // ← NEW
+    String language = 'en-US',
   }) async {
     final lowerText = text.toLowerCase().trim();
     double confidence = 0.0;
@@ -105,7 +108,7 @@ class RuleBasedExtractionService implements TransactionExtractionService {
         ? [..._incomeKeywords, ..._nepaliIncomeKeywords]
         : _incomeKeywords;
 
-    // 1. Extract amount
+    // 1. Extract amount (nullable — null means nothing found)
     final amountResult = _extractAmount(lowerText);
     final amount = amountResult.amount;
     if (amount != null) confidence += 0.35;
@@ -132,7 +135,8 @@ class RuleBasedExtractionService implements TransactionExtractionService {
 
     return ExtractedTransaction(
       title: title,
-      amount: amount,
+      // Default to 0.0 when no numeric amount was found in the text
+      amount: amount ?? 0.0,
       categoryTitle: categoryResult.categoryTitle,
       isIncome: isIncome,
       confidence: confidence,
@@ -144,8 +148,12 @@ class RuleBasedExtractionService implements TransactionExtractionService {
     final match = _amountRegex.firstMatch(text);
     if (match == null) return const _AmountResult(null, '');
 
-    final numStr = (match.group(1) ?? match.group(2) ?? '').replaceAll(',', '');
+    final numStr =
+        (match.group(1) ?? match.group(2) ?? '').replaceAll(',', '');
+    if (numStr.isEmpty) return const _AmountResult(null, '');
     final amount = double.tryParse(numStr);
+    // Reject zero or negative — treat as "not found"
+    if (amount == null || amount <= 0) return const _AmountResult(null, '');
     return _AmountResult(amount, match.group(0) ?? '');
   }
 

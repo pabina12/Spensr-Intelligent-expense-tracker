@@ -210,38 +210,40 @@ class OnDeviceLlmExtractionService implements TransactionExtractionService {
     }
   }
 
-  // AFTER
-@override
-Future<ExtractedTransaction> extract(
-  String text,
-  List<Category> categories, {
-  String language = 'en-US', // ← ADD
-}) async {
-  if (!_isModelLoaded) throw StateError('On-device model not loaded');
+  @override
+  Future<ExtractedTransaction> extract(
+    String text,
+    List<Category> categories, {
+    String language = 'en-US',
+  }) async {
+    if (!_isModelLoaded) throw StateError('On-device model not loaded');
 
-  final categoryNames = categories
-      .where((c) => c.title != null)
-      .map((c) => c.title)
-      .toList();
+    final categoryNames = categories
+        .where((c) => c.title != null)
+        .map((c) => c.title)
+        .toList();
 
-  final categoryHints = _buildCategoryHints(categoryNames);
-  final categoriesStr = categoryNames.join(', ');
+    final categoryHints = _buildCategoryHints(categoryNames);
+    final categoriesStr = categoryNames.join(', ');
 
-  // ── Language-aware prompt ──────────────────────────────────────────────
-  final langInstruction = language == 'ne-NP'
-      ? 'The text is in Nepali. Extract the transaction. '
-        'Common Nepali words: खर्च=expense, तिरें/गरें=paid/spent, '
-        'रुपैयाँ/रु=rupees, खाना=food, यातायात=transport, किनमेल=shopping. '
-        'isIncome true for: पाएँ/कमाएँ/तलब/आम्दानी.'
-      : 'The text is in English. Extract the financial transaction. ';
+    // ── Language-aware prompt ──────────────────────────────────────────────
+    final langInstruction = language == 'ne-NP'
+        ? 'The text is in Nepali. Extract the transaction. '
+            'Common Nepali words: खर्च=expense, तिरें/गरें=paid/spent, '
+            'रुपैयाँ/रु=rupees, खाना=food, यातायात=transport, किनमेल=shopping. '
+            'isIncome true for: पाएँ/कमाएँ/तलब/आम्दानी.'
+        : 'The text is in English. Extract the financial transaction. ';
 
-  final prompt =
-      '$langInstruction'
-      'Reply with ONLY a JSON object, no other text.\n'
-      'Categories: $categoriesStr. $categoryHints\n'
-      'Format: {"title":"...","amount":NUMBER,"category":"...","isIncome":BOOL}\n'
-      'isIncome is true ONLY for salary/earned/received/refund.\n'
-      'Text: "$text"';    final model = await FlutterGemma.getActiveModel(maxTokens: 1024);
+    final prompt =
+        '$langInstruction'
+        'Reply with ONLY a JSON object, no other text.\n'
+        'If the text contains NO numeric amount, set "amount" to 0.\n'
+        'Categories: $categoriesStr. $categoryHints\n'
+        'Format: {"title":"...","amount":NUMBER,"category":"...","isIncome":BOOL}\n'
+        'isIncome is true ONLY for salary/earned/received/refund.\n'
+        'Text: "$text"';
+
+    final model = await FlutterGemma.getActiveModel(maxTokens: 1024);
     final chat = await model.createChat(
       modelType: ModelType.gemmaIt,
       temperature: 0.1,
@@ -268,6 +270,7 @@ Future<ExtractedTransaction> extract(
 
     return result ??
         const ExtractedTransaction(
+          amount: 0.0,
           confidence: 0.0,
           source: ExtractionTier.onDeviceLlm,
         );
@@ -286,8 +289,6 @@ Future<ExtractedTransaction> extract(
   }
 
   /// Build [ExtractedTransaction] from args map.
-  /// With ModelType.gemmaIt, args come from jsonDecode() so types are correct.
-  /// Keeps string-tolerant parsing as defensive fallback.
   ExtractedTransaction _extractionFromArgs(
     Map<String, dynamic> args,
     List<String> categoryNames,
@@ -299,13 +300,20 @@ Future<ExtractedTransaction> extract(
     var amount = _toDouble(args['amount']);
     var isIncome = _toBool(args['isIncome']);
 
-    // Supplement missing fields from the original user text
-    amount ??= _extractAmountFromText(originalText);
+    // Only fall back to text scan if model gave null (not 0)
+    if (amount == null) {
+      amount = _extractAmountFromText(originalText);
+    }
+
+    // Treat 0 or negative as "not provided" → display as 0.0
+    if (amount != null && amount <= 0) amount = 0.0;
+
     isIncome ??= _inferIsIncomeFromText(originalText);
 
     return ExtractedTransaction(
       title: args['title']?.toString(),
-      amount: amount,
+      // Always 0.0 when nothing valid was found — never null
+      amount: amount ?? 0.0,
       categoryTitle: matchedCategory,
       isIncome: isIncome,
       confidence: matchedCategory != null ? 0.9 : 0.7,
@@ -384,8 +392,10 @@ Future<ExtractedTransaction> extract(
 
   // --- Helpers to recover missing values from original text ---
 
+  // FIX: digits are REQUIRED — currency words alone never match.
   static final _numericRegex = RegExp(
-    r'(?:[\$₹£€¥])\s*(\d+[\.,]?\d*)|(\d+[\.,]?\d*)',
+    r'(?:[\$₹£€¥])\s*(\d+[\.,]?\d*)'
+    r'|(\d+[\.,]?\d+|\d+)\s*(?:dollars?|rupees?|rs\.?|npr|usd|bucks?)\b',
     caseSensitive: false,
   );
 
@@ -406,10 +416,9 @@ Future<ExtractedTransaction> extract(
     final lower = text.toLowerCase();
     final match = _numericRegex.firstMatch(lower);
     if (match != null) {
-      final numStr = (match.group(1) ?? match.group(2) ?? '').replaceAll(
-        ',',
-        '',
-      );
+      final numStr =
+          (match.group(1) ?? match.group(2) ?? '').replaceAll(',', '');
+      if (numStr.isEmpty) return null;
       final amount = double.tryParse(numStr);
       if (amount != null && amount > 0) return amount;
     }
@@ -435,5 +444,4 @@ Future<ExtractedTransaction> extract(
     if (s == 'true') return true;
     if (s == 'false') return false;
     return null;
-  }
-}
+  }}

@@ -107,7 +107,6 @@ class BudgetModel {
     return p == 'daily' ? 'Daily' : p == 'weekly' ? 'Weekly' : 'Monthly';
   }
 
-  // Create a copy with modifications
   BudgetModel copyWith({
     String? id,
     String? email,
