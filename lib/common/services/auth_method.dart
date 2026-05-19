@@ -1,17 +1,16 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' as http;
-import 'package:spensr/config/api_config.dart'; // ← Import ApiConfig
+import 'package:spensr/config/api_config.dart';
 
 class NotificationSync {
   static Future<void> updateTokenOnBackend(String email) async {
     String? token = await FirebaseMessaging.instance.getToken();
     if (token != null) {
       await http.post(
-        Uri.parse(ApiConfig.updateFcmToken), 
+        Uri.parse(ApiConfig.updateFcmToken),
         body: {
           "email": email,
           "fcmToken": token,
@@ -21,7 +20,6 @@ class NotificationSync {
   }
 }
 
-// Google Sign-In Service Class
 class GoogleSignInService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
@@ -37,57 +35,57 @@ class GoogleSignInService {
     isInitialize = true;
   }
 
-  // Sign in with Google
-  static Future<UserCredential?> signInWithGoogle() async {
+    static Future<UserCredential?> signInWithGoogle() async {
     try {
+      // Step 1: Initialize Google Sign-In if not already done
       initSignIn();
+
+      // Step 2: Authenticate with Google — opens the Google account picker
       final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
       final idToken = googleUser.authentication.idToken;
       final authorizationClient = googleUser.authorizationClient;
-      GoogleSignInClientAuthorization? authorization = await authorizationClient
-          .authorizationForScopes(['email', 'profile']);
+
+      // Step 3: Get the access token for email + profile scopes
+      GoogleSignInClientAuthorization? authorization =
+          await authorizationClient.authorizationForScopes(['email', 'profile']);
+
       final accessToken = authorization?.accessToken;
+
       if (accessToken == null) {
+        // Retry once if access token is null
         final authorization2 = await authorizationClient.authorizationForScopes(
           ['email', 'profile'],
         );
         if (authorization2?.accessToken == null) {
-          throw FirebaseAuthException(code: "error", message: "error");
+          throw FirebaseAuthException(
+            code: "error",
+            message: "Could not get access token",
+          );
         }
         authorization = authorization2;
       }
+
+     
       final credential = GoogleAuthProvider.credential(
-        accessToken: accessToken,
+        accessToken: authorization?.accessToken,
         idToken: idToken,
       );
+
       final UserCredential userCredential =
           await FirebaseAuth.instance.signInWithCredential(credential);
-      final User? user = userCredential.user;
-      if (user != null) {
-        final userDoc =
-            FirebaseFirestore.instance.collection('users').doc(user.uid);
-        final docSnapshot = await userDoc.get();
-        if (!docSnapshot.exists) {
-          await userDoc.set({
-            'uid': user.uid,
-            'name': user.displayName ?? '',
-            'email': user.email ?? '',
-            'photoURL': user.photoURL ?? '',
-            'provider': 'google',
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-        }
-      }
+
+    
+
       return userCredential;
     } catch (e) {
       if (kDebugMode) {
-        print('Error: $e');
+        print('GoogleSignInService.signInWithGoogle error: $e');
       }
       rethrow;
     }
   }
 
-  // Sign out
+  /// Signs out from both Google and Firebase Auth
   static Future<void> signOut() async {
     try {
       await _googleSignIn.signOut();
@@ -100,17 +98,19 @@ class GoogleSignInService {
     }
   }
 
-  // Get current user
+  /// Returns the currently signed-in Firebase user, or null
   static User? getCurrentUser() {
     return _auth.currentUser;
   }
+
+  
 
   static Future<void> updateTokenOnBackend(String email) async {
     try {
       String? token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
         await http.post(
-          Uri.parse(ApiConfig.updateFcmToken), 
+          Uri.parse(ApiConfig.updateFcmToken),
           body: {
             "email": email,
             "fcmToken": token,
@@ -119,6 +119,7 @@ class GoogleSignInService {
         debugPrint("FCM Token synced for $email");
       }
     } catch (e) {
+      
       debugPrint("Token sync failed: $e");
     }
   }

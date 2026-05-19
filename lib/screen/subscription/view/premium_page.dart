@@ -26,49 +26,6 @@ class _PremiumPageState extends State<PremiumPage> {
 
   static final String _baseUrl = '${ApiConfig.baseUrl}/api';
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-void _showBlockedDialog(String currentPlan, String timeLeft) {
-  final isDark    = context.read<AppThemeManager>().isDark;
-  final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
-  final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
-  final subColor  = isDark ? Colors.white70 : Colors.black54;
-
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: bgColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.lock_clock, color: Colors.orangeAccent, size: 60),
-          const SizedBox(height: 16),
-          Text(
-            'Plan Already Active',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'You\'re currently on the ${currentPlan.toUpperCase()} plan ($timeLeft).\n\nYou can switch plans once your current plan expires.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: subColor, fontSize: 13),
-          ),
-          const SizedBox(height: 24),
-          CustomGradientButton(
-            onPressed: () => Navigator.pop(ctx),
-            buttonLabel: 'Got it',
-            borderRadius: 20,
-          ),
-        ],
-      ),
-    ),
-  );
-}
   final List<Map<String, dynamic>> plans = [
     {
       'title':        '7 Day Trial',
@@ -78,83 +35,66 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
       'priceValue':   '0',
       'subText':      'Try all premium features free for 7 days',
       'features': {
-        'ai': true,
-        'unlimitedVoice': true,
-        'alerts': true,
-        'analytics': true,
-        'export': true,
+        'ai': true, 'unlimitedVoice': true, 'alerts': true, 'analytics': true, 'export': true, 'budget': true,
       },
-      'isFree':       true,
-      'gradient':     [const Color(0xFF56CCF2), const Color(0xFF2F80ED)],
+      'isFree': true,
+      'gradient': [const Color(0xFF56CCF2), const Color(0xFF2F80ED)],
     },
     {
       'title':        'Elite',
-      'label':        'elite',
+      'label':        'monthly',
       'displayLabel': '1 Month',
       'price':        'Rs. 299',
       'priceValue':   '299',
       'subText':      'Perfect for individuals',
       'features': {
-        'ai': true,
-        'unlimitedVoice': true,
-        'alerts': true,
-        'analytics': false,
-        'export': false,
+        'ai': true, 'unlimitedVoice': true, 'alerts': true, 'analytics': false, 'export': false, 'budget': false,
       },
-      'isFree':       false,
-      'gradient':     [const Color(0xFFF4D35E), const Color(0xFFEE964B)],
+      'isFree': false,
+      'gradient': [const Color(0xFFF4D35E), const Color(0xFFEE964B)],
     },
     {
       'title':        'Royal',
-      'label':        'royal',
+      'label':        'quarterly',
       'displayLabel': '3 Months',
       'price':        'Rs. 799',
       'priceValue':   '799',
       'subText':      'Best value for enthusiasts',
       'features': {
-        'ai': true,
-        'unlimitedVoice': true,
-        'alerts': true,
-        'analytics': true,
-        'export': false,
+        'ai': true, 'unlimitedVoice': true, 'alerts': true, 'analytics': true, 'export': false, 'budget': false,
       },
-      'isFree':       false,
-      'gradient':     [const Color(0xFF8E9E5D), const Color(0xFF606C38)],
+      'isFree': false,
+      'gradient': [const Color(0xFF8E9E5D), const Color(0xFF606C38)],
     },
     {
       'title':        'Unlimited',
-      'label':        'unlimited',
+      'label':        'lifetime',
       'displayLabel': 'Unlimited',
       'price':        'Rs. 1499',
       'priceValue':   '1499',
       'subText':      'One time payment, forever access',
       'features': {
-        'ai': true,
-        'unlimitedVoice': true,
-        'alerts': true,
-        'analytics': true,
-        'export': true,
+        'ai': true, 'unlimitedVoice': true, 'alerts': true, 'analytics': true, 'export': true, 'budget': true,
       },
-      'isFree':       false,
-      'gradient':     [const Color(0xFF7209B7), const Color(0xFF4361EE)],
+      'isFree': false,
+      'gradient': [const Color(0xFF7209B7), const Color(0xFF4361EE)],
     },
-    
   ];
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   Future<String?> _getToken() async {
     final jwt = await TokenService.getToken();
-    if (jwt != null && jwt.isNotEmpty) {
-      debugPrint('🔑 Using stored JWT');
-      return jwt;
-    }
+    if (jwt != null && jwt.isNotEmpty) return jwt;
     final firebaseUser = FirebaseAuth.instance.currentUser;
     if (firebaseUser != null) {
       try {
         final token = await firebaseUser.getIdToken(true);
-        if (token != null && token.isNotEmpty) {
-          debugPrint('🔑 Using fresh Firebase token (JWT not found)');
-          return token;
-        }
+        if (token != null && token.isNotEmpty) return token;
       } catch (e) {
         debugPrint('⚠️ Firebase token error: $e');
       }
@@ -174,110 +114,122 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
   Future<void> _onPlanSelected(Map<String, dynamic> plan) async {
     final loggedIn = await _checkLogin();
     if (!loggedIn) return;
-     final vm = context.read<ProfileViewModel>();
-  final hasActivePlan = vm.isPremium &&
-      vm.planKey != 'none' &&
-      vm.planKey != 'free' &&
-      vm.timeLeft != 'Expired';
 
-  if (hasActivePlan && plan['isFree'] != true) {
-    _showBlockedDialog(vm.planKey, vm.timeLeft);
-    return;
-  }
+    final vm        = context.read<ProfileViewModel>();
+    final isTrial   = plan['isFree'] == true;
+    final planKey   = vm.planKey;
+    final isExpired = vm.timeLeft == 'Expired' || !vm.isPremium;
 
-  if (plan['isFree'] == true) {
-    await _activateTrial();
-  } else {
-    if (mounted) _showActualPaymentSheet(plan);
-  }
-    if (plan['isFree'] == true) {
+    final hasActivePaidPlan =
+      vm.isPremium &&
+      planKey != 'free' &&
+      planKey != 'none' &&
+      planKey != 'trial' &&
+      !isExpired;
+
+    if (hasActivePaidPlan) {
+      _showBlockedDialog(planKey, vm.timeLeft);
+      return;
+    }
+
+    if (isTrial && vm.isPremium && planKey == 'trial' && !isExpired) {
+      _showSnackBar('You already have an active trial.');
+      return;
+    }
+
+    if (isTrial) {
       await _activateTrial();
     } else {
       if (mounted) _showActualPaymentSheet(plan);
     }
-    
   }
 
   Future<void> _activateTrial() async {
-  if (!mounted) return;
-  setState(() => _isLoading = true);
-  try {
-    final token = await _getToken();
-    if (token == null) { _showLoginRequiredDialog(); return; }
-    final response = await http.post(
-      Uri.parse('$_baseUrl/payment/activate-trial'),
-      headers: {
-        'Content-Type':  'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    ).timeout(const Duration(seconds: 15));
-    if (!mounted) return;
-    if (response.statusCode == 200) {
-      await context.read<ProfileViewModel>().refreshAfterPurchase();
-      _showSuccessDialog(
-        title: '🎉 Trial Started!',
-        body:  'Your 7-day free trial is now active.\nEnjoy Spensr Premium!',
-      );
-    } else {
-      final err = jsonDecode(response.body);
-      final message = err['message'] ?? '';
-
-      if (message.contains('no current plan') || message.contains('active')) {
-        final vm = context.read<ProfileViewModel>();
-        _showBlockedDialog(vm.planKey, vm.timeLeft);
-      } else {
-        _showSnackBar(message.isNotEmpty ? message : 'Could not activate trial.');
-      }
-    }
-  } catch (e) {
-    debugPrint('❌ Trial error: $e');
-    if (mounted) _showSnackBar('Network error. Please try again.');
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
-  }
-}
-
-  Future<void> _activatePremium(String planLabel) async {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final token = await _getToken();
       if (token == null) { _showLoginRequiredDialog(); return; }
+
       final response = await http.post(
-        Uri.parse('$_baseUrl/transactions/activate-premium'),
+        Uri.parse('$_baseUrl/payment/activate-trial'),
         headers: {
           'Content-Type':  'application/json',
           'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({'plan': planLabel}),
       ).timeout(const Duration(seconds: 15));
+
       if (!mounted) return;
+
       if (response.statusCode == 200) {
         await context.read<ProfileViewModel>().refreshAfterPurchase();
         _showSuccessDialog(
-          title: '💎 Premium Active!',
-          body:  'Your ${planLabel.toUpperCase()} plan is now active!',
+          title: '🎉 Trial Started!',
+          body:  'Your 7-day free trial is now active.\nEnjoy Spensr Premium!',
         );
       } else {
-        final err = jsonDecode(response.body);
-        _showSnackBar(err['message'] ?? 'Activation failed. Please contact support.');
+        final body    = jsonDecode(response.body);
+        final message = body['message'] ?? '';
+        _showSnackBar(message.isNotEmpty ? message : 'Could not activate trial.');
       }
     } catch (e) {
-      debugPrint('❌ Activation error: $e');
+      debugPrint('❌ Trial error: $e');
       if (mounted) _showSnackBar('Network error. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _showSnackBar(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _showBlockedDialog(String currentPlan, String timeLeft) {
+    final isDark    = context.read<AppThemeManager>().isDark;
+    final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
+    final subColor  = isDark ? Colors.white70 : Colors.black54;
+
+    const planNames = {
+      'monthly':   'Elite',
+      'quarterly': 'Royal',
+      'lifetime':  'Unlimited',
+      'trial':     '7-Day Trial',
+    };
+    final displayName = planNames[currentPlan] ?? currentPlan.toUpperCase();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: bgColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_clock, color: Colors.orangeAccent, size: 60),
+            const SizedBox(height: 16),
+            Text(
+              'Plan Already Active',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'You\'re currently on the $displayName plan ($timeLeft).\n\nYou can switch plans once your current plan expires.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: subColor, fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            CustomGradientButton(
+              onPressed: () => Navigator.pop(ctx),
+              buttonLabel: 'Got it',
+              borderRadius: 20,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showSuccessDialog({required String title, required String body}) {
-    final isDark = context.read<AppThemeManager>().isDark;
-    final bgColor = isDark ? const Color(0xFF161B30) : Colors.white;
+    final isDark    = context.read<AppThemeManager>().isDark;
+    final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
     final subColor  = isDark ? Colors.white70 : Colors.black54;
 
@@ -318,7 +270,7 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
   }
 
   void _showLoginRequiredDialog() {
-    final isDark = context.read<AppThemeManager>().isDark;
+    final isDark    = context.read<AppThemeManager>().isDark;
     final bgColor   = isDark ? const Color(0xFF161B30) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
     final subColor  = isDark ? Colors.white70 : Colors.black54;
@@ -329,10 +281,7 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
         backgroundColor: bgColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Login Required', style: TextStyle(color: textColor)),
-        content: Text(
-          'Please log in to access premium plans.',
-          style: TextStyle(color: subColor),
-        ),
+        content: Text('Please log in to access premium plans.', style: TextStyle(color: subColor)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -393,20 +342,20 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
                 setState(() => _isLoading = true);
                 try {
                   await Esewa().pay(
-                    productId:       'PAY_${DateTime.now().millisecondsSinceEpoch}',
-                    productName:     plan['displayLabel'],
-                    productPrice:    plan['priceValue'],
-                    email:           widget.userEmail,
-                    planName:        plan['label'],
+                    productId:    'PAY_${DateTime.now().millisecondsSinceEpoch}',
+                    productName:  plan['displayLabel'],
+                    productPrice: plan['priceValue'],
+                    email:        widget.userEmail,
+                    planName:     plan['label'],
                     onVerifySuccess: () async {
-        
-        if (mounted) {
-          await context.read<ProfileViewModel>().refreshAfterPurchase();
-          _showSuccessDialog(
-            title: '💎 Premium Active!',
-            body:  'Your ${plan['label'].toString().toUpperCase()} plan is now active!',
-          );
-        }}
+                      if (mounted) {
+                        await context.read<ProfileViewModel>().refreshAfterPurchase();
+                        _showSuccessDialog(
+                          title: '💎 Premium Active!',
+                          body:  'Your ${plan['title']} plan is now active!',
+                        );
+                      }
+                    },
                   );
                 } catch (e) {
                   debugPrint('eSewa SDK Error: $e');
@@ -422,10 +371,15 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
     );
   }
 
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark   = context.watch<AppThemeManager>().isDark;
-    final bgColor  = isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF0F4FF);
+    final isDark     = context.watch<AppThemeManager>().isDark;
+    final bgColor    = isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF0F4FF);
     final titleColor = isDark ? Colors.white : const Color(0xFF1A1D23);
     final subColor   = isDark ? Colors.white54 : Colors.black45;
 
@@ -443,19 +397,11 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
         children: [
           Column(
             children: [
-              Text(
-                'Pricing Plans',
-                style: TextStyle(
-                  color: titleColor,
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              Text('Pricing Plans',
+                style: TextStyle(color: titleColor, fontSize: 26, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text(
-                'Flexible Plans for Everyone',
-                style: TextStyle(color: subColor, fontSize: 14),
-              ),
+              Text('Flexible Plans for Everyone',
+                style: TextStyle(color: subColor, fontSize: 14)),
               const SizedBox(height: 16),
               Expanded(
                 child: PageView.builder(
@@ -479,13 +425,24 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
   }
 
   Widget _buildPlanCard(Map<String, dynamic> plan, bool isSelected, bool isDark) {
-    final isFree   = plan['isFree'] == true;
-    final cardBG   = isDark ? const Color(0xFF161B30) : Colors.white;
-    final border   = isSelected
+    final isFree    = plan['isFree'] == true;
+    final cardBG    = isDark ? const Color(0xFF161B30) : Colors.white;
+    final border    = isSelected
         ? Colors.blue.withOpacity(0.5)
         : (isDark ? Colors.white10 : Colors.black12);
     final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
     final subColor  = isDark ? Colors.white70 : Colors.black54;
+
+    final vm        = context.watch<ProfileViewModel>();
+    final isExpired = vm.timeLeft == 'Expired' || !vm.isPremium;
+    final isOnTrial = vm.isPremium && vm.planKey == 'trial' && !isExpired;
+
+    String buttonLabel;
+    if (isFree) {
+      buttonLabel = isOnTrial ? 'Trial Active' : 'Start Free Trial';
+    } else {
+      buttonLabel = isOnTrial ? 'Upgrade Now' : 'Get Started';
+    }
 
     return AnimatedScale(
       scale: isSelected ? 1.0 : 0.9,
@@ -507,11 +464,9 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    plan['title'],
+                  Text(plan['title'],
                     style: const TextStyle(
-                      color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
+                      color: Colors.amber, fontSize: 22, fontWeight: FontWeight.bold)),
                   if (isFree) ...[
                     const SizedBox(width: 8),
                     Container(
@@ -522,8 +477,7 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
                         border: Border.all(color: Colors.green.withOpacity(0.6)),
                       ),
                       child: const Text('FREE',
-                        style: TextStyle(
-                          color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
+                        style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ],
@@ -549,12 +503,10 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
                 ),
                 child: Column(children: [
                   Text(plan['displayLabel'],
-                    style: const TextStyle(
-                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 12),
                   Text(plan['price'],
-                    style: const TextStyle(
-                      color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
                 ]),
               ),
               const SizedBox(height: 20),
@@ -562,16 +514,16 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
               const SizedBox(height: 20),
               CustomGradientButton(
                 onPressed: () => _onPlanSelected(plan),
-                buttonLabel: isFree ? 'Start Free Trial' : 'Get started!',
+                buttonLabel: buttonLabel,
                 borderRadius: 25,
               ),
               const SizedBox(height: 24),
-              const SizedBox(height: 8),
-              _buildFeatureWithFlag('AI features', plan['features']?['ai'] ?? false, textColor),
-              _buildFeatureWithFlag('Unlimited voice', plan['features']?['unlimitedVoice'] ?? false, textColor),
-              _buildFeatureWithFlag('Alerts', plan['features']?['alerts'] ?? false, textColor),
-              _buildFeatureWithFlag('Analytics & reports', plan['features']?['analytics'] ?? false, textColor),
-              _buildFeatureWithFlag('Export (CSV/Excel)', plan['features']?['export'] ?? false, textColor),
+              _buildFeatureWithFlag('AI features',         plan['features']?['ai']             ?? false, textColor),
+              _buildFeatureWithFlag('Unlimited voice',     plan['features']?['unlimitedVoice'] ?? false, textColor),
+              _buildFeatureWithFlag('Alerts',              plan['features']?['alerts']          ?? false, textColor),
+              _buildFeatureWithFlag('Analytics & reports', plan['features']?['analytics']       ?? false, textColor),
+              _buildFeatureWithFlag('Budget & Threshold',  plan['features']?['budget']          ?? false, textColor),
+              _buildFeatureWithFlag('Export (CSV/Excel)',  plan['features']?['export']          ?? false, textColor),
               if (isFree) _buildFeature('No credit card required', textColor),
             ],
           ),
@@ -595,11 +547,12 @@ void _showBlockedDialog(String currentPlan, String timeLeft) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(children: [
-        Icon(enabled ? Icons.check_circle : Icons.lock, color: enabled ? Colors.cyan : Colors.grey, size: 18),
+        Icon(enabled ? Icons.check_circle : Icons.lock,
+          color: enabled ? Colors.cyan : Colors.grey, size: 18),
         const SizedBox(width: 12),
-        Expanded(child: Text(text, style: TextStyle(color: enabled ? textColor : Colors.grey, fontSize: 13))),
+        Expanded(child: Text(text,
+          style: TextStyle(color: enabled ? textColor : Colors.grey, fontSize: 13))),
       ]),
     );
   }
 }
-

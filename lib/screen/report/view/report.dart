@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
+import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/services/currency_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
@@ -20,7 +22,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String selectedFilter = "All";
-  String timeRange      = "Weekly";
   DateTime startDate    = DateTime.now().subtract(const Duration(days: 7));
   DateTime endDate      = DateTime.now();
   bool _isExporting     = false;
@@ -32,20 +33,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<GetTransactionViewModel>(context, listen: false)
           .getSyncedTransactions();
-    });
-  }
-
-  void _updateTimeRange(String range) {
-    setState(() {
-      timeRange = range;
-      endDate   = DateTime.now();
-      if (range == "Daily") {
-        startDate = DateTime.now();
-      } else if (range == "Weekly") {
-        startDate = DateTime.now().subtract(const Duration(days: 7));
-      } else if (range == "Monthly") {
-        startDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
-      }
     });
   }
 
@@ -71,7 +58,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     if (picked != null) {
       setState(() {
         if (isStartDate) startDate = picked; else endDate = picked;
-        timeRange = "Custom";
       });
     }
   }
@@ -181,10 +167,72 @@ class _TransactionReportViewState extends State<TransactionReportView>
     }
   }
 
+  void _showUpgradeDialog(BuildContext context) {
+    final isDark = context.read<AppThemeManager>().isDark;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF0A1633) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.workspace_premium, color: Colors.amber, size: 22),
+            const SizedBox(width: 8),
+            Text(
+              'Lifetime Plan Required',
+              style: TextStyle(
+                color: isDark ? Colors.white : Colors.black,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'CSV export is available exclusively on the Lifetime plan. Upgrade to unlock unlimited exports and all premium features.',
+          style: TextStyle(
+            color: isDark ? Colors.white60 : Colors.black54,
+            fontSize: 13,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Maybe later'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6366F1),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PremiumPage(
+                    userEmail: context.read<ProfileViewModel>().email,
+                  ),
+                ),
+              );
+            },
+            child: const Text(
+              'Upgrade Now',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark    = context.watch<AppThemeManager>().isDark;
-    final currency  = context.watch<CurrencyProvider>().symbol; 
+    final isDark          = context.watch<AppThemeManager>().isDark;
+    final currency        = context.watch<CurrencyProvider>().symbol;
+    final planKey         = context.watch<ProfileViewModel>().planKey;
+    final canExport       = planKey == 'unlimited' || planKey == 'lifetime';
 
     final bgColor         = isDark ? const Color(0xFF07132E) : const Color(0xFFF0F4FF);
     final headerColor     = isDark ? Colors.white             : const Color(0xFF1A1D23);
@@ -229,8 +277,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 10),
-
-                  // ── Header ──────────────────────────────────────────────
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -239,37 +285,43 @@ class _TransactionReportViewState extends State<TransactionReportView>
                               color: headerColor,
                               fontSize: 24,
                               fontWeight: FontWeight.bold)),
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: _isExporting
-                                ? null
-                                : () => _exportFilteredToCsv(filteredList),
-                            child: Container(
-                              margin: const EdgeInsets.only(right: 10),
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                    color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
-                              ),
-                              child: _isExporting
-                                  ? const SizedBox(
-                                      width: 16, height: 16,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Color(0xFF6366F1)),
-                                    )
-                                  : const Icon(Icons.download_rounded,
-                                      color: Color(0xFF6366F1), size: 18),
+                      GestureDetector(
+                        onTap: _isExporting
+                            ? null
+                            : canExport
+                                ? () => _exportFilteredToCsv(filteredList)
+                                : () => _showUpgradeDialog(context),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: canExport
+                                ? const Color(0xFF6366F1).withValues(alpha: 0.15)
+                                : Colors.grey.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: canExport
+                                  ? const Color(0xFF6366F1).withValues(alpha: 0.3)
+                                  : Colors.grey.withValues(alpha: 0.4),
                             ),
                           ),
-                          _buildTimeToggle(isDark),
-                        ],
+                          child: _isExporting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Color(0xFF6366F1)),
+                                )
+                              : Icon(
+                                  Icons.download_rounded,
+                                  color: canExport
+                                      ? const Color(0xFF6366F1)
+                                      : Colors.grey,
+                                  size: 18,
+                                ),
+                        ),
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 15),
                   _buildTypeFilters(filterUnselBG, filterUnselText),
                   const SizedBox(height: 20),
@@ -281,8 +333,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
                   const SizedBox(height: 10),
                   _buildDatePickerRow(cardColor, headerColor, subColor),
                   const SizedBox(height: 20),
-
-                  // ── Tab bar ─────────────────────────────────────────────
                   Container(
                     height: 45,
                     decoration: BoxDecoration(
@@ -299,7 +349,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
                       ],
                     ),
                   ),
-
                   Expanded(
                     child: TabBarView(
                       controller: _tabController,
@@ -318,43 +367,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
-  // ── Time toggle ────────────────────────────────────────────────────────────
-  Widget _buildTimeToggle(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: ["Daily", "Weekly", "Monthly"].map((range) {
-          final isSelected = timeRange == range;
-          return GestureDetector(
-            onTap: () => _updateTimeRange(range),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                range,
-                style: TextStyle(
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? Colors.white38 : Colors.black38),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  // ── Transaction list tab ───────────────────────────────────────────────────
   Widget _buildSpendingList(
       List<dynamic> list, Color textColor, Color subColor, String currency) {
     if (list.isEmpty) {
@@ -406,7 +418,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
-  // ── Pie chart + legend tab ─────────────────────────────────────────────────
   Widget _buildCategoryChart(Map<String, double> data, double total,
       Color textColor, Color subColor, String currency) {
     if (data.isEmpty) {
@@ -449,10 +460,9 @@ class _TransactionReportViewState extends State<TransactionReportView>
     );
   }
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
   Widget _getCategoryEmoji(String name, Color color) {
     String emoji = "💰";
-    if (name.toLowerCase().contains('food'))      emoji = "🍕";
+    if (name.toLowerCase().contains('food'))           emoji = "🍕";
     else if (name.toLowerCase().contains('transport')) emoji = "🚗";
     else if (name.toLowerCase().contains('shopping'))  emoji = "🛍️";
     return Container(
@@ -514,8 +524,7 @@ class _TransactionReportViewState extends State<TransactionReportView>
           decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: subColor.withValues(alpha: 0.1))),
+              border: Border.all(color: subColor.withValues(alpha: 0.1))),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -538,7 +547,6 @@ class _TransactionReportViewState extends State<TransactionReportView>
   }
 }
 
-// ── Category legend row ────────────────────────────────────────────────────
 class _ReportCategoryRow extends StatelessWidget {
   final String label, amount, percent;
   final Color color, textColor;
@@ -566,8 +574,7 @@ class _ReportCategoryRow extends StatelessWidget {
                   color: textColor.withValues(alpha: 0.7), fontSize: 13)),
           const Spacer(),
           Text(amount,
-              style:
-                  TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
           const SizedBox(width: 10),
           Text(percent,
               style: const TextStyle(

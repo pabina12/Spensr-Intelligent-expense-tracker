@@ -14,6 +14,7 @@ router.post("/google",          auth.googleSignIn);
 
 // ── Protected routes ──────────────────────────────────────────────────────────
 router.get("/profile",                                                    protect, auth.getProfile);
+router.patch("/update-profile", protect, auth.updateProfile);
 router.post("/fcm-token",                                                 protect, auth.updateFcmToken);
 router.post("/upload-profile-picture", protect, uploadProfilePicture.single("profileImage"), auth.uploadProfilePicture);
 

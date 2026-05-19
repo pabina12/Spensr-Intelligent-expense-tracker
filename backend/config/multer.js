@@ -1,27 +1,25 @@
-const path           = require("path");
-const fs             = require("fs");
-const multer         = require("multer");
-const { randomUUID } = require("crypto");
+const multer = require("multer");
+const cloudinary = require("cloudinary").v2;
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
 
-const MAX_PROFILE_SIZE = 2 * 1024 * 1024;
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key:    process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
-const PROFILE_UPLOAD_DIR = path.join(process.cwd(), "public", "profile_pictures");
-
-if (!fs.existsSync(PROFILE_UPLOAD_DIR)) fs.mkdirSync(PROFILE_UPLOAD_DIR, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, PROFILE_UPLOAD_DIR);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
-    cb(null, `pro-pic-${randomUUID()}-${Date.now()}${ext}`);
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder:          "spensr/profile_pictures",
+    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+    transformation:  [{ width: 300, height: 300, crop: "fill", gravity: "face" }],
   },
 });
 
 const uploadProfilePicture = multer({
   storage,
-  limits: { fileSize: MAX_PROFILE_SIZE },
+  limits: { fileSize: 2 * 1024 * 1024 },
 });
 
 module.exports = { uploadProfilePicture };

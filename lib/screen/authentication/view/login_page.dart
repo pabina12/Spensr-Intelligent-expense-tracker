@@ -46,6 +46,8 @@ class _LoginViewState extends State<LoginPage> {
     super.dispose();
   }
 
+  // ─── Biometric Setup ────────────────────────────────────────────────────────
+
   Future<void> _checkBiometric() async {
     final available = await _biometricService.isAvailable();
     final enabled = await TokenService.isBiometricEnabled();
@@ -88,11 +90,12 @@ class _LoginViewState extends State<LoginPage> {
     await TokenService.saveUserEmail(savedEmail);
     await NotificationService.syncFcmToken();
     if (!mounted) return;
+
     await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-    Provider.of<NotificationViewModel>(
-      context,
-      listen: false,
-    ).restartListening();
+
+   
+    Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
@@ -100,11 +103,12 @@ class _LoginViewState extends State<LoginPage> {
     );
   }
 
+  // ─── Validators ─────────────────────────────────────────────────────────────
+
   String? _validateEmail(String? value) {
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (value == null || value.trim().isEmpty) return "Email is required";
-    if (!emailRegex.hasMatch(value.trim()))
-      return "Enter a valid email address";
+    if (!emailRegex.hasMatch(value.trim())) return "Enter a valid email address";
     return null;
   }
 
@@ -113,6 +117,230 @@ class _LoginViewState extends State<LoginPage> {
     if (value.length < 6) return "Min. 6 characters required";
     return null;
   }
+
+  // ─── Email/Password Login ───────────────────────────────────────────────────
+
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => loading = true);
+    try {
+      final res = await AuthService().login(
+        emailController.text.trim(),
+        passwordController.text.trim(),
+      );
+
+      final int statusCode = res["status"];
+      final dynamic responseData = res["data"];
+
+      switch (statusCode) {
+        case 200:
+        case 201:
+          if (responseData != null && responseData["data"] != null) {
+            final token = responseData["data"]["accessToken"];
+            final userEmail = emailController.text.trim();
+            final password = passwordController.text.trim();
+
+            // Step 1: Save JWT and email to local storage
+            await TokenService.save(token);
+            await TokenService.saveUserEmail(userEmail);
+
+            // Step 2: Sync FCM token to backend for push notifications
+            await NotificationService.syncFcmToken();
+
+            // Step 3: Offer biometric setup if available and not already enabled
+            final available = await _biometricService.isAvailable();
+            debugPrint('[BIO] Post-login biometric available=$available');
+            if (available && mounted) {
+              final alreadyEnabled = await TokenService.isBiometricEnabled();
+              if (!alreadyEnabled) {
+                final enable = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: Colors.black87,
+                    title: const Text(
+                      "Enable Biometrics",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    content: const Text(
+                      "Would you like to use fingerprint or face ID to login next time?",
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text("No"),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text("Yes"),
+                      ),
+                    ],
+                  ),
+                );
+                if (enable == true) {
+                  await TokenService.setBiometricEnabled(true);
+                  await TokenService.saveBiometricSession(token, userEmail);
+                }
+              } else {
+                await TokenService.saveBiometricSession(token, userEmail);
+              }
+            }
+
+            // Step 4: Sync Firebase Auth for Firestore access
+            // Non-critical — if this fails, the app still works
+            try {
+              await FirebaseAuth.instance.signInWithEmailAndPassword(
+                email: userEmail,
+                password: password,
+              );
+            } catch (firebaseError) {
+              debugPrint("Firebase Sync Failed (non-critical): $firebaseError");
+            }
+
+            if (mounted) {
+              // Step 5: Load profile data from backend
+              await Provider.of<ProfileViewModel>(
+                context,
+                listen: false,
+              ).loadUserData();
+
+              // Step 6: Start Firestore notifications listener.
+              // ✅ Safe here because the email/password user already has a
+              // Firestore doc created during signup (upsertFirestoreUser in signup controller)
+              Provider.of<NotificationViewModel>(
+                context,
+                listen: false,
+              ).restartListening();
+
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BottomNavigationScreen(),
+                ),
+                (route) => false,
+              );
+
+              // Step 7: FCM token sync — fire and forget, non-critical
+              GoogleSignInService.updateTokenOnBackend(
+                userEmail,
+              ).catchError((e) => debugPrint("FCM sync error: $e"));
+            }
+          } else {
+            _showError("Server error: Missing session data.");
+          }
+          break;
+        case 401:
+          _showError("Incorrect password.");
+          passwordController.clear();
+          break;
+        case 404:
+          _showError("No account found.");
+          break;
+        default:
+          _showError("Login failed ($statusCode)");
+      }
+    } catch (e) {
+      debugPrint("Login Exception: $e");
+      _showError("Something went wrong.");
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  // ─── Google Sign-In ─────────────────────────────────────────────────────────
+
+  Future<void> _signInWithGoogle() async {
+    if (loading) return;
+    setState(() => loading = true);
+    try {
+      // Step 1: Trigger Google OAuth — gets Firebase UserCredential
+    
+      final userCredential = await GoogleSignInService.signInWithGoogle();
+      if (userCredential == null || !mounted) return;
+
+      final user = userCredential.user;
+      if (user == null) return;
+
+      final userEmail = user.email;
+      if (userEmail == null) return;
+
+      // Step 2: Get a fresh Firebase ID token to send to our backend
+      final firebaseIdToken = await user.getIdToken(true);
+      debugPrint('🔑 Got Firebase ID token, sending to server...');
+
+      // Step 3: Send the token to our backend.
+     
+      final res = await AuthService().googleSignIn(firebaseIdToken!);
+      debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
+
+      if (res["status"] == 200) {
+        final jwt = res["data"]["data"]["accessToken"];
+        if (jwt == null) {
+          _showError("Server did not return a token.");
+          return;
+        }
+
+        // Step 4: Save JWT and Google session to local storage
+        await TokenService.saveGoogleSession(token: jwt, email: userEmail);
+        debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
+
+        // Step 5: Sync FCM token to backend
+        await NotificationService.syncFcmToken();
+        if (!mounted) return;
+
+        // Step 6: Load profile from backend
+        await Provider.of<ProfileViewModel>(
+          context,
+          listen: false,
+        ).loadUserData();
+
+       
+        Provider.of<NotificationViewModel>(
+          context,
+          listen: false,
+        ).restartListening();
+
+        // Step 8: Navigate to home
+        if (widget.isFromPremium) {
+          Navigator.pop(context, userEmail);
+        } else {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+            (route) => false,
+          );
+        }
+
+        // Step 9: FCM token sync — fire and forget, non-critical
+        GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
+          debugPrint("Non-critical FCM sync error: $e");
+        });
+      } else {
+        debugPrint('❌ Server rejected token: ${res["data"]}');
+        _showError("Google Sign In failed. Please try again.");
+      }
+    } catch (e) {
+      debugPrint("Google Sign In Exception: $e");
+      
+      if (e.toString().contains('unavailable') ||
+          e.toString().contains('UNAVAILABLE')) {
+        _showError("Connection issue. Please check your internet and try again.");
+      } else {
+        _showError("Google login failed. Please try again.");
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  // ─── Helpers ────────────────────────────────────────────────────────────────
+
+  void _showError(String msg) {
+    if (!mounted) return;
+    SnackbarUtils.showError(context, msg);
+  }
+
+  // ─── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -361,186 +589,7 @@ class _LoginViewState extends State<LoginPage> {
     );
   }
 
-  Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => loading = true);
-    try {
-      final res = await AuthService().login(
-        emailController.text.trim(),
-        passwordController.text.trim(),
-      );
-
-      final int statusCode = res["status"];
-      final dynamic responseData = res["data"];
-
-      switch (statusCode) {
-        case 200:
-        case 201:
-          if (responseData != null && responseData["data"] != null) {
-            final token = responseData["data"]["accessToken"];
-            final userEmail = emailController.text.trim();
-            final password = passwordController.text.trim();
-
-            await TokenService.save(token);
-            await TokenService.saveUserEmail(userEmail);
-            await NotificationService.syncFcmToken();
-            final available = await _biometricService.isAvailable();
-            debugPrint('[BIO] Post-login biometric available=$available');
-            if (available && mounted) {
-              final alreadyEnabled = await TokenService.isBiometricEnabled();
-              if (!alreadyEnabled) {
-                final enable = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    backgroundColor: Colors.black87,
-                    title: const Text(
-                      "Enable Biometrics",
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    content: const Text(
-                      "Would you like to use fingerprint or face ID to login next time?",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text("No"),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text("Yes"),
-                      ),
-                    ],
-                  ),
-                );
-                if (enable == true) {
-                  await TokenService.setBiometricEnabled(true);
-                  await TokenService.saveBiometricSession(token, userEmail);
-                }
-              } else {
-                await TokenService.saveBiometricSession(token, userEmail);
-              }
-            }
-
-            try {
-              await FirebaseAuth.instance.signInWithEmailAndPassword(
-                email: userEmail,
-                password: password,
-              );
-            } catch (firebaseError) {
-              debugPrint("Firebase Sync Failed: $firebaseError");
-            }
-
-            if (mounted) {
-              await Provider.of<ProfileViewModel>(
-                context,
-                listen: false,
-              ).loadUserData();
-              Provider.of<NotificationViewModel>(
-                context,
-                listen: false,
-              ).restartListening();
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const BottomNavigationScreen(),
-                ),
-                (route) => false,
-              );
-              GoogleSignInService.updateTokenOnBackend(
-                userEmail,
-              ).catchError((e) => debugPrint(e));
-            }
-          } else {
-            _error("Server error: Missing session data.");
-          }
-          break;
-        case 401:
-          _error("Incorrect password.");
-          passwordController.clear();
-          break;
-        case 404:
-          _error("No account found.");
-          break;
-        default:
-          _error("Login failed ($statusCode)");
-      }
-    } catch (e) {
-      debugPrint("Login Exception: $e");
-      _error("Something went wrong.");
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  void _error(String msg) {
-    if (!mounted) return;
-    SnackbarUtils.showError(context, msg);
-  }
-
-  Future<void> _signInWithGoogle() async {
-    if (loading) return;
-    setState(() => loading = true);
-    try {
-      final userCredential = await GoogleSignInService.signInWithGoogle();
-      if (userCredential == null || !mounted) return;
-
-      final user = userCredential.user;
-      if (user == null) return;
-
-      final userEmail = user.email;
-      if (userEmail == null) return;
-
-      final firebaseIdToken = await user.getIdToken(true);
-      debugPrint('🔑 Got Firebase ID token, sending to server...');
-
-      final res = await AuthService().googleSignIn(firebaseIdToken!);
-      debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
-
-      if (res["status"] == 200) {
-        final jwt = res["data"]["data"]["accessToken"];
-        if (jwt == null) {
-          _error("Server did not return a token.");
-          return;
-        }
-
-        await TokenService.saveGoogleSession(token: jwt, email: userEmail);
-        debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
-        await NotificationService.syncFcmToken();
-        if (!mounted) return;
-
-        await Provider.of<ProfileViewModel>(
-          context,
-          listen: false,
-        ).loadUserData();
-        Provider.of<NotificationViewModel>(
-          context,
-          listen: false,
-        ).restartListening();
-        if (widget.isFromPremium) {
-          Navigator.pop(context, userEmail);
-        } else {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
-            (route) => false,
-          );
-        }
-
-        GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
-          debugPrint("Non-critical FCM sync error: $e");
-        });
-      } else {
-        debugPrint('❌ Server rejected token: ${res["data"]}');
-        _error("Google Sign In failed. Please try again.");
-      }
-    } catch (e) {
-      debugPrint("Google Sign In Exception: $e");
-      _error("Google login failed.");
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
+  // ─── Reusable Widgets ────────────────────────────────────────────────────────
 
   Widget inputField(
     String label,

@@ -5,6 +5,8 @@ import 'package:spensr/screen/home/budget/viewmodel/budget_model.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_model.dart';
 import 'package:spensr/screen/category/view/add_new_categories.dart';
 import 'package:spensr/services/currency_service.dart';
+import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
+import 'package:spensr/screen/subscription/view/premium_page.dart';
 
 class BudgetManagementScreen extends StatefulWidget {
   final String email;
@@ -23,7 +25,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
     });
   }
 
-  // ── Styled SnackBars ─────────────────────────────────────────────────────
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -172,7 +173,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Section: Overall Budget ──────────────────────────────
                 _SectionHeader(title: 'Overall Budget', icon: Icons.account_balance_wallet_rounded, isDark: isDark),
                 const SizedBox(height: 12),
                 if (budgetService.overallBudget != null && budgetService.overallBudget!.id != null)
@@ -192,7 +192,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
 
                 const SizedBox(height: 32),
 
-                // ── Section: Category Budgets ────────────────────────────
                 _SectionHeader(title: 'Category Budgets', icon: Icons.grid_view_rounded, isDark: isDark),
                 const SizedBox(height: 12),
 
@@ -237,7 +236,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
     );
   }
 
-  // ── Budget Card ──────────────────────────────────────────────────────────
   Widget _buildBudgetCard({
     required BudgetModel budget,
     required String currency,
@@ -279,10 +277,8 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header row ───────────────────────────────────────────────
             Row(
               children: [
-                // Category icon
                 Container(
                   width: 44,
                   height: 44,
@@ -352,7 +348,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Progress bar ─────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -379,7 +374,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
 
             const SizedBox(height: 14),
 
-            // ── Remaining / Over row ─────────────────────────────────────
             Row(
               children: [
                 if (!budget.isExceeded) ...[
@@ -409,7 +403,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
               ],
             ),
 
-            // ── Near limit warning banner ────────────────────────────────
             if (budget.isNearLimit || budget.isExceeded) ...[
               const SizedBox(height: 12),
               Container(
@@ -452,7 +445,6 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
     );
   }
 
-  // ── Dialog helpers ───────────────────────────────────────────────────────
   void _showCreateBudgetDialog({required BuildContext context, required String email, required String currency, required bool isDark}) {
     _showBudgetFormDialog(context: context, title: 'Set Overall Budget', email: email, isNew: true, currency: currency, isDark: isDark);
   }
@@ -461,101 +453,105 @@ class _BudgetManagementScreenState extends State<BudgetManagementScreen> {
     _showBudgetFormDialog(context: context, title: 'Add Category Budget', email: email, isNew: true, isCategory: true, currency: currency, isDark: isDark);
   }
 
-void _showEditBudgetDialog({required BuildContext context, required BudgetModel budget, required String currency, required bool isDark}) {
-  final limitController = TextEditingController(text: budget.limitAmount?.toString() ?? '');
-  final alertThresholdController = TextEditingController(text: budget.alertThreshold?.toString() ?? '80');
-  bool alertsEnabled = budget.alertsEnabled ?? false;
-  String selectedPeriod = budget.period ?? 'monthly'; 
+  void _showEditBudgetDialog({required BuildContext context, required BudgetModel budget, required String currency, required bool isDark}) {
+    final limitController = TextEditingController(text: budget.limitAmount?.toString() ?? '');
+    final alertThresholdController = TextEditingController(text: budget.alertThreshold?.toString() ?? '80');
+    bool alertsEnabled = budget.alertsEnabled ?? false;
+    String selectedPeriod = budget.period ?? 'monthly';
+    final planKey = context.read<ProfileViewModel>().planKey;
+    final canUseAlerts = planKey == 'unlimited' || planKey == 'lifetime';
 
-  showDialog(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF131C32) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: const Color(0xFF6366F1).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.edit_rounded, color: Color(0xFF6366F1), size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text('Edit ${budget.budgetType} Budget',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF1A1D2E))),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF131C32) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
             children: [
-              DropdownButtonFormField<String>(
-                value: selectedPeriod,
-                dropdownColor: isDark ? const Color(0xFF1E2940) : Colors.white,
-                decoration: InputDecoration(
-                  labelText: 'Budget Period',
-                  labelStyle: TextStyle(color: isDark ? Colors.white54 : Colors.black45),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF6366F1))),
-                  filled: true,
-                  fillColor: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.02),
-                ),
-                style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.w600),
-                items: const [
-                  DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                  DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                  DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                ],
-                onChanged: (v) { if (v != null) setState(() => selectedPeriod = v); },
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: const Color(0xFF6366F1).withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.edit_rounded, color: Color(0xFF6366F1), size: 20),
               ),
-              const SizedBox(height: 12),
-              _StyledTextField(controller: limitController, label: 'Budget Limit ($currency)', keyboardType: const TextInputType.numberWithOptions(decimal: true), isDark: isDark),
-              const SizedBox(height: 12),
-              _StyledTextField(controller: alertThresholdController, label: 'Alert Threshold (%)', keyboardType: TextInputType.number, isDark: isDark),
-              const SizedBox(height: 12),
-
-              _AlertsToggle(
-                value: alertsEnabled,
-                isDark: isDark,
-                onChanged: (v) => setState(() => alertsEnabled = v ?? false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Edit ${budget.budgetType} Budget',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF1A1D2E))),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel', style: TextStyle(color: isDark ? Colors.white54 : Colors.black45))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: () async {
-              final limit = double.tryParse(limitController.text);
-              final threshold = int.tryParse(alertThresholdController.text);
-              if (!_validateInputs(limit, threshold)) return;
-              try {
-                await context.read<BudgetService>().updateBudget(
-                  budgetId: budget.id!,
-                  limitAmount: limit,
-                  alertThreshold: threshold,
-                  alertsEnabled: alertsEnabled,
-                  period: selectedPeriod, 
-                );
-                if (mounted) {
-                  Navigator.pop(context);
-                  _showSuccess('Budget updated successfully');
-                }
-              } catch (e) {
-                if (mounted) _handleBudgetError(context, e.toString(), null, selectedPeriod, isDark);
-              }
-            },
-            child: const Text('Update', style: TextStyle(fontWeight: FontWeight.w700)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedPeriod,
+                  dropdownColor: isDark ? const Color(0xFF1E2940) : Colors.white,
+                  decoration: InputDecoration(
+                    labelText: 'Budget Period',
+                    labelStyle: TextStyle(color: isDark ? Colors.white54 : Colors.black45),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF6366F1))),
+                    filled: true,
+                    fillColor: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.02),
+                  ),
+                  style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.w600),
+                  items: const [
+                    DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                  ],
+                  onChanged: (v) { if (v != null) setState(() => selectedPeriod = v); },
+                ),
+                const SizedBox(height: 12),
+                _StyledTextField(controller: limitController, label: 'Budget Limit ($currency)', keyboardType: const TextInputType.numberWithOptions(decimal: true), isDark: isDark),
+                const SizedBox(height: 12),
+                _StyledTextField(controller: alertThresholdController, label: 'Alert Threshold (%)', keyboardType: TextInputType.number, isDark: isDark),
+                const SizedBox(height: 12),
+                _AlertsToggle(
+                  value: alertsEnabled,
+                  isDark: isDark,
+                  canUseAlerts: canUseAlerts,
+                  onChanged: (v) => setState(() => alertsEnabled = v ?? false),
+                  onUpgradeTap: () => _showAlertsUpgradeDialog(context, isDark),
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text('Cancel', style: TextStyle(color: isDark ? Colors.white54 : Colors.black45))),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: () async {
+                final limit = double.tryParse(limitController.text);
+                final threshold = int.tryParse(alertThresholdController.text);
+                if (!_validateInputs(limit, threshold)) return;
+                try {
+                  await context.read<BudgetService>().updateBudget(
+                    budgetId: budget.id!,
+                    limitAmount: limit,
+                    alertThreshold: threshold,
+                    alertsEnabled: canUseAlerts ? alertsEnabled : false,
+                    period: selectedPeriod,
+                  );
+                  if (mounted) {
+                    Navigator.pop(context);
+                    _showSuccess('Budget updated successfully');
+                  }
+                } catch (e) {
+                  if (mounted) _handleBudgetError(context, e.toString(), null, selectedPeriod, isDark);
+                }
+              },
+              child: const Text('Update', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
+
   void _showBudgetFormDialog({
     required BuildContext context,
     required String title,
@@ -569,7 +565,9 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
     final alertThresholdController = TextEditingController(text: '80');
     String selectedCategory = '';
     String selectedPeriod = 'monthly';
-    bool alertsEnabled = false; // ✅ DEFAULT FALSE — alerts are premium
+    bool alertsEnabled = false;
+    final planKey = context.read<ProfileViewModel>().planKey;
+    final canUseAlerts = planKey == 'unlimited' || planKey == 'lifetime';
 
     showDialog(
       context: context,
@@ -592,7 +590,6 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Period dropdown
                 DropdownButtonFormField<String>(
                   value: selectedPeriod,
                   dropdownColor: isDark ? const Color(0xFF1E2940) : Colors.white,
@@ -615,7 +612,6 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
                 ),
                 const SizedBox(height: 12),
 
-                // Category chips
                 if (isCategory)
                   ChangeNotifierProvider(
                     create: (_) => AddTransactionViewModel()..fetchCategories(),
@@ -676,7 +672,13 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
                 const SizedBox(height: 12),
                 _StyledTextField(controller: alertThresholdController, label: 'Alert Threshold (%)', keyboardType: TextInputType.number, isDark: isDark),
                 const SizedBox(height: 12),
-                _AlertsToggle(value: alertsEnabled, isDark: isDark, onChanged: (v) => setState(() => alertsEnabled = v ?? false)),
+                _AlertsToggle(
+                  value: alertsEnabled,
+                  isDark: isDark,
+                  canUseAlerts: canUseAlerts,
+                  onChanged: (v) => setState(() => alertsEnabled = v ?? false),
+                  onUpgradeTap: () => _showAlertsUpgradeDialog(context, isDark),
+                ),
               ],
             ),
           ),
@@ -699,7 +701,7 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
                     period: selectedPeriod,
                     category: isCategory ? selectedCategory : null,
                     alertThreshold: threshold!,
-                    alertsEnabled: alertsEnabled, // ✅ false by default
+                    alertsEnabled: canUseAlerts ? alertsEnabled : false,
                   );
                   if (mounted) {
                     Navigator.pop(context);
@@ -763,7 +765,56 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
     );
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  void _showAlertsUpgradeDialog(BuildContext context, bool isDark) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF131C32) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.workspace_premium_rounded, color: Colors.amber, size: 22),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('Lifetime Plan Required', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        content: Text(
+          'Budget alerts are available exclusively on the Lifetime plan. Upgrade to get notified when you\'re nearing your spending limits.',
+          style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Maybe later', style: TextStyle(color: isDark ? Colors.white54 : Colors.black45)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.amber,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PremiumPage(userEmail: context.read<ProfileViewModel>().email),
+                ),
+              );
+            },
+            child: const Text('Upgrade Now', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
   bool _validateInputs(double? limit, int? threshold) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     if (limit == null || limit <= 0) {
@@ -826,7 +877,6 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
       return;
     }
 
-    // ✅ Duplicate budget
     if (error.contains('already exists') || error.contains('DUPLICATE')) {
       final periodLabel = period == 'daily' ? 'Daily' : period == 'weekly' ? 'Weekly' : 'Monthly';
       showDialog(
@@ -876,12 +926,9 @@ void _showEditBudgetDialog({required BuildContext context, required BudgetModel 
       return;
     }
 
-    // Generic error
     _showError(error.replaceAll('Exception: ', ''));
   }
 }
-
-// ── Supporting widgets ──────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   final String title;
@@ -964,38 +1011,80 @@ class _StyledTextField extends StatelessWidget {
 class _AlertsToggle extends StatelessWidget {
   final bool value;
   final bool isDark;
+  final bool canUseAlerts;
   final ValueChanged<bool?> onChanged;
-  const _AlertsToggle({required this.value, required this.isDark, required this.onChanged});
+  final VoidCallback onUpgradeTap;
+
+  const _AlertsToggle({
+    required this.value,
+    required this.isDark,
+    required this.canUseAlerts,
+    required this.onChanged,
+    required this.onUpgradeTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.02),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-      ),
-      child: CheckboxListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [
-            Text('Enable Alerts', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.amber.withOpacity(0.4)),
-              ),
-              child: const Text('Premium', style: TextStyle(fontSize: 10, color: Colors.amber, fontWeight: FontWeight.w800)),
+    return GestureDetector(
+      onTap: canUseAlerts ? null : onUpgradeTap,
+      child: AbsorbPointer(
+        absorbing: !canUseAlerts,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.02),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+          ),
+          child: CheckboxListTile(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Enable Alerts',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: canUseAlerts
+                          ? (isDark ? Colors.white : Colors.black87)
+                          : (isDark ? Colors.white38 : Colors.black38),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.amber.withOpacity(0.4)),
+                  ),
+                  child: const Text('Lifetime', style: TextStyle(fontSize: 10, color: Colors.amber, fontWeight: FontWeight.w800)),
+                ),
+                if (!canUseAlerts) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.lock_outline_rounded, size: 14, color: Colors.amber),
+                ],
+              ],
             ),
-          ],
+            subtitle: Text(
+              canUseAlerts
+                  ? 'Get notified when nearing budget limits'
+                  : 'Upgrade to Lifetime to enable alerts',
+              style: TextStyle(
+                fontSize: 11,
+                color: canUseAlerts
+                    ? (isDark ? Colors.white38 : Colors.black38)
+                    : Colors.amber.withOpacity(0.7),
+              ),
+            ),
+            value: canUseAlerts ? value : false,
+            activeColor: const Color(0xFF6366F1),
+            onChanged: canUseAlerts ? onChanged : null,
+          ),
         ),
-        subtitle: Text('Get notified when nearing budget limits', style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : Colors.black38)),
-        value: value,
-        activeColor: const Color(0xFF6366F1),
-        onChanged: onChanged,
       ),
     );
   }

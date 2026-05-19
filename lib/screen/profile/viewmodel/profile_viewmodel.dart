@@ -8,7 +8,7 @@ import 'package:spensr/services/token_service.dart';
 
 class ProfileViewModel extends ChangeNotifier {
   String _name         = "User";
-  String _profileImage = 'https://i.pravatar.cc/150';
+  String _profileImage = '';
   bool   _isPremium    = false;
   bool   _isLoading    = false;
   String _email        = "";
@@ -152,7 +152,7 @@ class ProfileViewModel extends ChangeNotifier {
   void clearProfile() {
     _countdownTimer?.cancel();
     _name         = "User";
-    _profileImage = 'https://i.pravatar.cc/150';
+    _profileImage = '';
     _isPremium    = false;
     _planKey      = "none";
     _planName     = "No Plan";

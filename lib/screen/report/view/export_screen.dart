@@ -9,7 +9,6 @@ import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:provider/provider.dart';
-import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 
 class ExportScreen extends StatefulWidget {
   final String userEmail;
@@ -131,12 +130,6 @@ class _ExportScreenState extends State<ExportScreen> with TickerProviderStateMix
     _successController.reset();
 
     try {
-      final profile = Provider.of<ProfileViewModel>(context, listen: false);
-      if (!profile.isPremium) {
-        setState(() => _status = _ExportStatus.locked);
-        return;
-      }
-
       final token = await _getToken();
       if (token == null) {
         setState(() {
@@ -226,7 +219,7 @@ class _ExportScreenState extends State<ExportScreen> with TickerProviderStateMix
         final filename =
             'transactions_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
         await _saveToDownloads(utf8.encode(buffer.toString()), filename);
-      } else if (response.statusCode == 402) {
+      } else if (response.statusCode == 402 || response.statusCode == 403) {
         setState(() => _status = _ExportStatus.locked);
       } else {
         setState(() {

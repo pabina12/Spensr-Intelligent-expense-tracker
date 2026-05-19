@@ -15,16 +15,19 @@ const {
   resetPasswordSchema,
 } = require("../validators/auth.validator");
 
-// ── Firestore instance ────────────────────────────────────────────────────────
 const db = admin.firestore();
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const makeOtp        = () => String(Math.floor(100000 + Math.random() * 900000));
 const signToken      = (userId) =>
   jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
-const zodError = (res, e) =>
-  res.status(400).json({ errors: e.errors.map((err) => err.message) });
+
+const zodError = (res, e) => {
+  const messages = Array.isArray(e.errors)
+    ? e.errors.map((err) => err.message)
+    : Object.values(e.errors).map((err) => err.message || err);
+  return res.status(400).json({ errors: messages });
+};
 
 // ── Firestore upsert helper ───────────────────────────────────────────────────
 /**
@@ -38,18 +41,16 @@ const upsertFirestoreUser = async (docId, payload) => {
   try {
     await db.collection("users").doc(docId).set(payload, { merge: true });
   } catch (err) {
-    // Log but don't crash the request — Firestore sync is best-effort
     console.error("[FIRESTORE UPSERT ERROR]", err);
   }
 };
 
-// ── Plan info builder ─────────────────────────────────────────────────────────
 const buildPlanInfo = (user) => {
   const now = new Date();
   let isActive         = false;
   let secondsRemaining = null;
 
-  if (user.plan !== "none") {
+  if (user.plan !== "free") {
     if (!user.planExpiryDate) {
       isActive         = true;
       secondsRemaining = null;
@@ -74,7 +75,6 @@ const buildPlanInfo = (user) => {
 
 exports.buildPlanInfo = buildPlanInfo;
 
-// ── Signup ────────────────────────────────────────────────────────────────────
 exports.signup = async (req, res) => {
   let newUser;
   try {
@@ -94,11 +94,10 @@ exports.signup = async (req, res) => {
       passwordHash,
       authProvider: "email",
       isVerified:   false,
-      plan:         "none",
+      plan:         "free",
       isPremium:    false,
     });
 
-    // ── Write to Firestore so notification service can find user by email ──
     await upsertFirestoreUser(newUser._id.toString(), {
       email,
       name,
@@ -120,12 +119,7 @@ exports.signup = async (req, res) => {
       console.error("[SIGNUP] Mail failed, rolling back:", mailError);
       if (newUser) {
         await User.deleteOne({ _id: newUser._id });
-        // Also remove the Firestore record we just created
-        await db
-          .collection("users")
-          .doc(newUser._id.toString())
-          .delete()
-          .catch(() => {});
+        await db.collection("users").doc(newUser._id.toString()).delete().catch(() => {});
       }
       await Otp.deleteMany({ email, purpose: "verify" });
       return res.status(500).json({
@@ -143,7 +137,6 @@ exports.signup = async (req, res) => {
   }
 };
 
-// ── Login ─────────────────────────────────────────────────────────────────────
 exports.login = async (req, res) => {
   try {
     const parsed = loginSchema.parse(req.body);
@@ -164,7 +157,6 @@ exports.login = async (req, res) => {
     if (!user.isVerified)
       return res.status(403).json({ message: "Account not verified" });
 
-    // ── Upsert Firestore on every login to backfill pre-existing accounts ──
     await upsertFirestoreUser(user._id.toString(), {
       email:   user.email,
       name:    user.name,
@@ -193,7 +185,6 @@ exports.login = async (req, res) => {
   }
 };
 
-// ── Google Sign-In ────────────────────────────────────────────────────────────
 exports.googleSignIn = async (req, res) => {
   try {
     const { idToken } = req.body;
@@ -213,7 +204,7 @@ exports.googleSignIn = async (req, res) => {
         firebaseUid:  decoded.uid,
         authProvider: "google",
         isVerified:   true,
-        plan:         "none",
+        plan:         "free",
         isPremium:    false,
       });
     } else {
@@ -228,7 +219,6 @@ exports.googleSignIn = async (req, res) => {
       email,
       name:    decoded.name || user.name || "User",
       mongoId: user._id.toString(),
-      
     });
 
     const accessToken = signToken(user._id.toString());
@@ -253,7 +243,6 @@ exports.googleSignIn = async (req, res) => {
   }
 };
 
-// ── Get Profile ───────────────────────────────────────────────────────────────
 exports.getProfile = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id);
@@ -269,7 +258,6 @@ exports.getProfile = async (req, res, next) => {
   }
 };
 
-// ── Update FCM Token ──────────────────────────────────────────────────────────
 exports.updateFcmToken = async (req, res) => {
   try {
     const { fcmToken } = req.body;
@@ -287,7 +275,6 @@ exports.updateFcmToken = async (req, res) => {
       { new: true }
     );
 
-    
     if (user) {
       const docId = user.firebaseUid || user._id.toString();
       await upsertFirestoreUser(docId, { fcmToken });
@@ -303,7 +290,6 @@ exports.updateFcmToken = async (req, res) => {
   }
 };
 
-// ── Upload Profile Picture ────────────────────────────────────────────────────
 exports.uploadProfilePicture = async (req, res) => {
   try {
     if (!req.file) {
@@ -315,28 +301,26 @@ exports.uploadProfilePicture = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    // Delete old Cloudinary image if it exists (not Google/default)
     if (
       user.profileImage &&
-      user.profileImage !== "default-profile.png" &&
-      !user.profileImage.startsWith("http")
+      user.profileImage.includes("cloudinary.com") &&
+      user.cloudinaryPublicId
     ) {
-      const oldPath = path.join(__dirname, "../public/profile_pictures", user.profileImage);
-      if (fs.existsSync(oldPath)) {
-        fs.unlinkSync(oldPath);
-      }
+      const cloudinary = require("cloudinary").v2;
+      await cloudinary.uploader.destroy(user.cloudinaryPublicId);
     }
 
-    const imageUrl = `${req.protocol}://${req.get("host")}/profile_pictures/${req.file.filename}`;
-
-    user.profileImage = imageUrl;
+    // req.file.path = full Cloudinary URL
+    // req.file.filename = public_id
+    user.profileImage      = req.file.path;
+    user.cloudinaryPublicId = req.file.filename;
     await user.save();
 
     return res.status(200).json({
-      status: "success",
+      status:  "success",
       message: "Profile picture updated successfully",
-      data: {
-        profileImage: imageUrl,
-      },
+      data:    { profileImage: req.file.path },
     });
   } catch (error) {
     console.error("[UPLOAD PROFILE PICTURE ERROR]", error);
@@ -344,7 +328,6 @@ exports.uploadProfilePicture = async (req, res) => {
   }
 };
 
-// ── Verify OTP ────────────────────────────────────────────────────────────────
 exports.verifyOtp = async (req, res) => {
   try {
     const parsed = verifyOtpSchema.parse(req.body);
@@ -376,7 +359,6 @@ exports.verifyOtp = async (req, res) => {
   }
 };
 
-// ── Forgot Password ───────────────────────────────────────────────────────────
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -403,7 +385,6 @@ exports.forgotPassword = async (req, res) => {
   }
 };
 
-// ── Reset Password ────────────────────────────────────────────────────────────
 exports.resetPassword = async (req, res) => {
   try {
     const parsed = resetPasswordSchema.parse(req.body);
@@ -448,7 +429,6 @@ exports.resetPassword = async (req, res) => {
   }
 };
 
-// ── Check OTP Status (debug) ──────────────────────────────────────────────────
 exports.checkOtpStatus = async (req, res) => {
   try {
     const { email } = req.query;
@@ -473,5 +453,24 @@ exports.checkOtpStatus = async (req, res) => {
   } catch (e) {
     console.error("[CHECK OTP STATUS ERROR]", e);
     return res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.updateProfile = async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: "Name is required" });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { name: name.trim() },
+      { new: true }
+    );
+
+    res.status(200).json({ message: "Profile updated", data: user });
+  } catch (err) {
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };
