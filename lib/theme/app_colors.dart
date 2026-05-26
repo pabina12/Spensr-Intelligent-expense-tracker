@@ -29,6 +29,14 @@ class AppColors {
   final Color subtitleText;
   final Color divider;
   final Color inputFill;
+  final Color navBarBackground;
+  final Color authCardBackground;
+  final Color expenseColor;
+  final Color incomeColor;
+  final Color chartPink;
+  final Color chartOrange;
+  final Color chartGreen;
+  final bool isDark;
 
   AppColors({
     required this.backgroundColor,
@@ -57,73 +65,121 @@ class AppColors {
     required this.subtitleText,
     required this.divider,
     required this.inputFill,
+    required this.navBarBackground,
+    required this.authCardBackground,
+    required this.expenseColor,
+    required this.incomeColor,
+    required this.chartPink,
+    required this.chartOrange,
+    required this.chartGreen,
+    required this.isDark,
   });
 
-  // ── DARK THEME ──────────────────────────────────────────────────────────────
+  List<BoxShadow> get cardShadow => isDark
+      ? const []
+      : [
+          BoxShadow(
+            color: const Color(0xFF1E88E5).withOpacity(0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ];
+
+  BoxDecoration cardDecoration({double radius = 16, Color? color}) =>
+      BoxDecoration(
+        color: color ?? cardBackground,
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: cardShadow,
+        border: isDark
+            ? Border.all(color: divider.withOpacity(0.5), width: 1)
+            : null,
+      );
+
+  // ── DARK THEME (Figma) ─────────────────────────────────────────────────────
   static AppColors dark() {
     return AppColors(
-      backgroundColor:      const Color(0xFF0D0F12),
-      primaryText:          const Color(0xFFFFFFFF),
-      primary:              const Color(0xFF6366F1),
-      solidBlack:           const Color(0xFF000000),
-      imageBackground:      const Color(0xFF1A1D23),
-      onboardingBackground: const Color(0xFF11151C),
-      containerBG:          const Color(0xFF1A1D23),
-      tileBG:               const Color(0xFF1E222A),
-      disabledText:         const Color(0xFFB3B6C2),
-      barchartBG:           const Color(0xFF252B36),
-      transactionPage:      const Color(0xFF161A20),
-      containerBG2:         const Color(0xFF2A2F3C),
-      orangeText:           const Color(0xFFF97316),
-      premiumGreen:         const Color(0xFF10B981),
-      premiumYellow:        const Color(0xFFFACC15),
-      premiumPurple:        const Color(0xFF8B5CF6),
-      primaryGrey:          const Color(0xFF9CA3AF),
-      secondaryBG:          const Color(0xFF12151B),
-      secondaryGrey:        const Color(0xFFD1D5DB),
-      brownishYellow:       const Color(0xFFB38A3E),
-      yellow:               const Color(0xFFFFD85F),
-      disabled:             const Color(0xFF3A3F47),
-      cardBackground:       const Color(0xFF1E222A),
-      subtitleText:         const Color(0xFF9CA3AF),
-      divider:              const Color(0xFF2A2F3C),
-      inputFill:            const Color(0xFF1A1D23),
+      isDark: true,
+      backgroundColor: const Color(0xFF071126),
+      primaryText: const Color(0xFFFFFFFF),
+      primary: const Color(0xFF29B6F6),
+      solidBlack: const Color(0xFF000000),
+      imageBackground: const Color(0xFF0A1633),
+      onboardingBackground: const Color(0xFF071126),
+      containerBG: const Color(0xFF0A1633),
+      tileBG: const Color(0xFF12203D),
+      disabledText: const Color(0xFF94A3B8),
+      barchartBG: const Color(0xFF1A2550),
+      transactionPage: const Color(0xFF0A1633),
+      containerBG2: const Color(0xFF1A2550),
+      orangeText: const Color(0xFFFF9800),
+      premiumGreen: const Color(0xFF4CAF50),
+      premiumYellow: const Color(0xFFFFC107),
+      premiumPurple: const Color(0xFFAB47BC),
+      primaryGrey: const Color(0xFF94A3B8),
+      secondaryBG: const Color(0xFF0A1633),
+      secondaryGrey: const Color(0xFFCBD5E1),
+      brownishYellow: const Color(0xFFB38A3E),
+      yellow: const Color(0xFFFFD54F),
+      disabled: const Color(0xFF334155),
+      cardBackground: const Color(0xFF0A1633),
+      subtitleText: const Color(0xFF94A3B8),
+      divider: const Color(0xFF1E3A5F),
+      inputFill: const Color(0xFF12203D),
+      navBarBackground: const Color(0xFF1A2F4D),
+      authCardBackground: const Color(0xFF0A1633),
+      expenseColor: const Color(0xFFEF5350),
+      incomeColor: const Color(0xFF66BB6A),
+      chartPink: const Color(0xFFEC407A),
+      chartOrange: const Color(0xFFFF7043),
+      chartGreen: const Color(0xFF66BB6A),
     );
   }
 
-  // ── LIGHT THEME ─────────────────────────────────────────────────────────────
+  // ── LIGHT THEME (Figma) ────────────────────────────────────────────────────
   static AppColors light() {
     return AppColors(
-      backgroundColor:      const Color(0xFFF4F6FB),
-      primaryText:          const Color(0xFF1A1D23),
-      primary:              const Color(0xFF6366F1),
-      solidBlack:           const Color(0xFF000000),
-      imageBackground:      const Color(0xFFFFFFFF),
-      onboardingBackground: const Color(0xFFF0F2FF),
-      containerBG:          const Color(0xFFFFFFFF),
-      tileBG:               const Color(0xFFF0F2FF),
-      disabledText:         const Color(0xFF6B7280),
-      barchartBG:           const Color(0xFFE8EAFF),
-      transactionPage:      const Color(0xFFF8F9FF),
-      containerBG2:         const Color(0xFFE5E7EB),
-      orangeText:           const Color(0xFFF97316),
-      premiumGreen:         const Color(0xFF10B981),
-      premiumYellow:        const Color(0xFFFACC15),
-      premiumPurple:        const Color(0xFF8B5CF6),
-      primaryGrey:          const Color(0xFF6B7280),
-      secondaryBG:          const Color(0xFFEEF0F8),
-      secondaryGrey:        const Color(0xFF374151),
-      brownishYellow:       const Color(0xFFB38A3E),
-      yellow:               const Color(0xFFFFD85F),
-      disabled:             const Color(0xFFD1D5DB),
-      cardBackground:       const Color(0xFFFFFFFF),
-      subtitleText:         const Color(0xFF6B7280),
-      divider:              const Color(0xFFE5E7EB),
-      inputFill:            const Color(0xFFF9FAFB),
+      isDark: false,
+      backgroundColor: const Color(0xFFF0F4FF),
+      primaryText: const Color(0xFF1A1D23),
+      primary: const Color(0xFF1E88E5),
+      solidBlack: const Color(0xFF000000),
+      imageBackground: const Color(0xFFFFFFFF),
+      onboardingBackground: const Color(0xFFF0F4FF),
+      containerBG: const Color(0xFFFFFFFF),
+      tileBG: const Color(0xFFEEF2FF),
+      disabledText: const Color(0xFF6B7280),
+      barchartBG: const Color(0xFFE3F2FD),
+      transactionPage: const Color(0xFFF8FAFF),
+      containerBG2: const Color(0xFFE5E7EB),
+      orangeText: const Color(0xFFF57C00),
+      premiumGreen: const Color(0xFF43A047),
+      premiumYellow: const Color(0xFFFFB300),
+      premiumPurple: const Color(0xFF8E24AA),
+      primaryGrey: const Color(0xFF6B7280),
+      secondaryBG: const Color(0xFFEEF2FF),
+      secondaryGrey: const Color(0xFF374151),
+      brownishYellow: const Color(0xFFB38A3E),
+      yellow: const Color(0xFFFFCA28),
+      disabled: const Color(0xFFD1D5DB),
+      cardBackground: const Color(0xFFFFFFFF),
+      subtitleText: const Color(0xFF6B7280),
+      divider: const Color(0xFFE5E7EB),
+      inputFill: const Color(0xFFF5F7FF),
+      navBarBackground: const Color(0xFFFFFFFF),
+      authCardBackground: const Color(0xFFFFFFFF),
+      expenseColor: const Color(0xFFE53935),
+      incomeColor: const Color(0xFF43A047),
+      chartPink: const Color(0xFFD81B60),
+      chartOrange: const Color(0xFFE64A19),
+      chartGreen: const Color(0xFF388E3C),
     );
   }
 
-  // ── Legacy alias so existing code doesn't break ───────────────────────────
   static AppColors data() => dark();
 
   static AppColors of(BuildContext context) =>

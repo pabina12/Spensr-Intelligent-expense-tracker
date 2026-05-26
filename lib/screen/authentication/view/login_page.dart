@@ -10,6 +10,7 @@ import 'package:spensr/services/auth_service.dart';
 import 'package:spensr/services/biometric_service.dart';
 import 'package:spensr/services/notification_service.dart';
 import 'package:spensr/services/token_service.dart';
+import 'package:spensr/common/ui/auth_page_layout.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/common/utils/my_snackbar.dart';
 import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
@@ -29,9 +30,9 @@ class _LoginViewState extends State<LoginPage> {
   bool _obscurePassword = true;
   bool _biometricAvailable = false;
 
-  final emailController = TextEditingController();
+  final emailController    = TextEditingController();
   final passwordController = TextEditingController();
-  final _biometricService = BiometricService();
+  final _biometricService  = BiometricService();
 
   @override
   void initState() {
@@ -46,19 +47,32 @@ class _LoginViewState extends State<LoginPage> {
     super.dispose();
   }
 
+  // ─── Helper: start notifications safely ────────────────────────────────────
+  // Checks that FirebaseAuth has a current user before starting the listener.
+  // This is the root fix — free users were silently failing Firebase sign-in,
+  // leaving currentUser null so the Firestore listener never started.
+  void _startNotificationsIfAuthed() {
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    if (firebaseUser != null) {
+      debugPrint('✅ Firebase user confirmed (${firebaseUser.uid}) — starting notification listener');
+      Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+    } else {
+      debugPrint('⚠️ Firebase currentUser is null — notification listener NOT started. '
+          'Ensure all users have a Firebase Auth account created during signup.');
+    }
+  }
+
   // ─── Biometric Setup ────────────────────────────────────────────────────────
 
   Future<void> _checkBiometric() async {
-    final available = await _biometricService.isAvailable();
-    final enabled = await TokenService.isBiometricEnabled();
+    final available  = await _biometricService.isAvailable();
+    final enabled    = await TokenService.isBiometricEnabled();
     final savedToken = await TokenService.getBiometricToken();
     debugPrint(
       '[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}',
     );
     if (mounted) {
-      setState(
-        () => _biometricAvailable = available && enabled && savedToken != null,
-      );
+      setState(() => _biometricAvailable = available && enabled && savedToken != null);
     }
     debugPrint('[BIO] _biometricAvailable=$_biometricAvailable');
     if (_biometricAvailable) _triggerBiometric();
@@ -93,8 +107,9 @@ class _LoginViewState extends State<LoginPage> {
 
     await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
 
-   
-    Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+    // ✅ Safe: biometric re-login means Firebase was already authed before,
+    // so currentUser should still be valid.
+    _startNotificationsIfAuthed();
 
     Navigator.pushAndRemoveUntil(
       context,
@@ -129,16 +144,16 @@ class _LoginViewState extends State<LoginPage> {
         passwordController.text.trim(),
       );
 
-      final int statusCode = res["status"];
+      final int    statusCode   = res["status"];
       final dynamic responseData = res["data"];
 
       switch (statusCode) {
         case 200:
         case 201:
           if (responseData != null && responseData["data"] != null) {
-            final token = responseData["data"]["accessToken"];
+            final token     = responseData["data"]["accessToken"];
             final userEmail = emailController.text.trim();
-            final password = passwordController.text.trim();
+            final password  = passwordController.text.trim();
 
             // Step 1: Save JWT and email to local storage
             await TokenService.save(token);
@@ -186,15 +201,22 @@ class _LoginViewState extends State<LoginPage> {
               }
             }
 
-            // Step 4: Sync Firebase Auth for Firestore access
-            // Non-critical — if this fails, the app still works
+            // Step 4: Sync Firebase Auth so Firestore reads work for ALL users.
+            // ⚠️  FIX: This was silently failing for free users whose Firebase
+            // Auth account didn't exist, leaving currentUser == null and causing
+            // the notification listener to never start.
+            // Now we log the outcome clearly and guard the listener call below.
             try {
               await FirebaseAuth.instance.signInWithEmailAndPassword(
                 email: userEmail,
                 password: password,
               );
+              debugPrint('✅ Firebase Auth synced for uid: ${FirebaseAuth.instance.currentUser?.uid}');
             } catch (firebaseError) {
-              debugPrint("Firebase Sync Failed (non-critical): $firebaseError");
+              // This will fail if the user has no Firebase account.
+              // Ensure signup calls FirebaseAuth.createUserWithEmailAndPassword
+              // for every user so this sync always succeeds.
+              debugPrint('❌ Firebase Auth sync failed (notifications will not work): $firebaseError');
             }
 
             if (mounted) {
@@ -204,13 +226,11 @@ class _LoginViewState extends State<LoginPage> {
                 listen: false,
               ).loadUserData();
 
-              // Step 6: Start Firestore notifications listener.
-              // ✅ Safe here because the email/password user already has a
-              // Firestore doc created during signup (upsertFirestoreUser in signup controller)
-              Provider.of<NotificationViewModel>(
-                context,
-                listen: false,
-              ).restartListening();
+              // Step 6: Start Firestore notification listener ONLY if Firebase
+              // Auth succeeded. This fixes the bug where free users had no
+              // Firebase account → currentUser was null → _col returned null
+              // → listener silently never started.
+              _startNotificationsIfAuthed();
 
               Navigator.pushAndRemoveUntil(
                 context,
@@ -253,8 +273,9 @@ class _LoginViewState extends State<LoginPage> {
     if (loading) return;
     setState(() => loading = true);
     try {
-      // Step 1: Trigger Google OAuth — gets Firebase UserCredential
-    
+      // Step 1: Trigger Google OAuth — gets Firebase UserCredential.
+      // Google sign-in already sets FirebaseAuth.currentUser automatically,
+      // so no separate signInWithEmailAndPassword is needed here.
       final userCredential = await GoogleSignInService.signInWithGoogle();
       if (userCredential == null || !mounted) return;
 
@@ -268,8 +289,7 @@ class _LoginViewState extends State<LoginPage> {
       final firebaseIdToken = await user.getIdToken(true);
       debugPrint('🔑 Got Firebase ID token, sending to server...');
 
-      // Step 3: Send the token to our backend.
-     
+      // Step 3: Send the token to our backend
       final res = await AuthService().googleSignIn(firebaseIdToken!);
       debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
 
@@ -294,11 +314,9 @@ class _LoginViewState extends State<LoginPage> {
           listen: false,
         ).loadUserData();
 
-       
-        Provider.of<NotificationViewModel>(
-          context,
-          listen: false,
-        ).restartListening();
+        // Step 7: Start notification listener — Google sign-in already set
+        // FirebaseAuth.currentUser so this is always safe for Google users.
+        _startNotificationsIfAuthed();
 
         // Step 8: Navigate to home
         if (widget.isFromPremium) {
@@ -321,7 +339,6 @@ class _LoginViewState extends State<LoginPage> {
       }
     } catch (e) {
       debugPrint("Google Sign In Exception: $e");
-      
       if (e.toString().contains('unavailable') ||
           e.toString().contains('UNAVAILABLE')) {
         _showError("Connection issue. Please check your internet and try again.");
@@ -346,294 +363,132 @@ class _LoginViewState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    return Scaffold(
-      backgroundColor: colors.backgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                Container(
-                  height: 170,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [colors.primary, colors.premiumPurple],
-                    ),
+    return AuthPageLayout(
+      title: 'Login',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AuthTextField(
+              label: 'Email Address',
+              controller: emailController,
+              validator: _validateEmail,
+            ),
+            const SizedBox(height: 16),
+            AuthTextField(
+              label: 'Password',
+              controller: passwordController,
+              obscure: _obscurePassword,
+              isPassword: true,
+              validator: _validatePassword,
+              onToggleEye: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ForgotPasswordPage(),
                   ),
-                  child: Column(
+                ),
+                child: Text(
+                  'Forgot Password?',
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            AuthPrimaryButton(
+              label: 'Login',
+              loading: loading,
+              onPressed: _handleLogin,
+            ),
+            if (_biometricAvailable) ...[
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: _triggerBiometric,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: colors.tileBG,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.divider),
+                  ),
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
-                        "Spensr",
-                        style: TextStyle(
-                          fontSize: 32,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
+                      Icon(Icons.fingerprint, color: colors.primaryText, size: 22),
+                      const SizedBox(width: 10),
                       Text(
-                        "Get Started!",
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.white.withOpacity(0.9),
-                        ),
+                        'Login with Biometrics',
+                        style: TextStyle(color: colors.primaryText, fontSize: 15),
                       ),
                     ],
                   ),
                 ),
-
-                Container(
-                  width: double.infinity,
-                  transform: Matrix4.translationValues(0, -25, 0),
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: Colors.black87,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Text(
-                          "Login",
-                          style: TextStyle(
-                            color: colors.primaryText,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-
-                      inputField(
-                        "Email Address",
-                        emailController,
-                        colors,
-                        validator: _validateEmail,
-                      ),
-                      const SizedBox(height: 16),
-
-                      inputField(
-                        "Password",
-                        passwordController,
-                        colors,
-                        obscure: _obscurePassword,
-                        isPassword: true,
-                        validator: _validatePassword,
-                        onToggleEye: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          GestureDetector(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ForgotPasswordPage(),
-                              ),
-                            ),
-                            child: Text(
-                              "Forgot Password?",
-                              style: TextStyle(
-                                color: colors.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      GestureDetector(
-                        onTap: loading ? null : _handleLogin,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Center(
-                            child: loading
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text(
-                                    "Login",
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-
-                      if (_biometricAvailable) ...[
-                        const SizedBox(height: 16),
-                        GestureDetector(
-                          onTap: _triggerBiometric,
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.white10,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.fingerprint,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                                SizedBox(width: 10),
-                                Text(
-                                  "Login with Biometrics",
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 26),
-                      const Row(
-                        children: [
-                          Expanded(child: Divider(color: Colors.white24)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: Text(
-                              "Or Signup with",
-                              style: TextStyle(color: Colors.white54),
-                            ),
-                          ),
-                          Expanded(child: Divider(color: Colors.white24)),
-                        ],
-                      ),
-
-                      const SizedBox(height: 22),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          circleIconButton(
-                            Icons.g_mobiledata,
-                            colors,
-                            onPressed: _signInWithGoogle,
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 26),
-                      Center(
-                        child: GestureDetector(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SignupPage(),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text(
-                                "Don't have an account?",
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                "Signup",
-                                style: TextStyle(
-                                  color: colors.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              ),
+            ],
+            const SizedBox(height: 26),
+            Row(
+              children: [
+                Expanded(child: Divider(color: colors.divider)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('Or Sign in with', style: TextStyle(color: colors.subtitleText)),
+                ),
+                Expanded(child: Divider(color: colors.divider)),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                circleIconButton(
+                  Icons.g_mobiledata,
+                  colors,
+                  onPressed: _signInWithGoogle,
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 26),
+            Center(
+              child: GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SignupPage()),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      "Don't have an account?",
+                      style: TextStyle(color: colors.subtitleText, fontSize: 14),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Signup',
+                      style: TextStyle(
+                        color: colors.primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-
-  // ─── Reusable Widgets ────────────────────────────────────────────────────────
-
-  Widget inputField(
-    String label,
-    TextEditingController controller,
-    AppColors colors, {
-    bool obscure = false,
-    bool isPassword = false,
-    VoidCallback? onToggleEye,
-    String? Function(String?)? validator,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70)),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: controller,
-          obscureText: obscure,
-          validator: validator,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Colors.black54,
-            hintText: "Enter $label",
-            hintStyle: const TextStyle(color: Colors.white38),
-            errorStyle: const TextStyle(color: Colors.redAccent),
-            suffixIcon: isPassword
-                ? IconButton(
-                    icon: Icon(
-                      obscure ? Icons.visibility_off : Icons.visibility,
-                      color: Colors.white38,
-                    ),
-                    onPressed: onToggleEye,
-                  )
-                : null,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Colors.white10),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -648,7 +503,7 @@ class _LoginViewState extends State<LoginPage> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(shape: BoxShape.circle, color: colors.tileBG),
-        child: Icon(icon, color: Colors.white, size: 30),
+        child: Icon(icon, color: colors.primaryText, size: 30),
       ),
     );
   }

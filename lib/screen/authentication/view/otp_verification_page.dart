@@ -39,7 +39,6 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       final res = await AuthService().verifyOtp(widget.email, otp);
       if (res["status"] == 200) {
         if (!mounted) return;
-        // ✅ Navigate to login manually
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -58,8 +57,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   @override
   Widget build(BuildContext context) {
     print("🔄 OTP Page building...");
-    
-    // Safety check
+
     if (widget.email.isEmpty) {
       print("❌ OTP Page: Email is empty!");
       return Scaffold(
@@ -73,14 +71,14 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
       return Scaffold(
         backgroundColor: colors.backgroundColor,
         appBar: AppBar(
-          title: const Text("Verify Email"), 
+          title: const Text("Verify Email"),
           backgroundColor: colors.primary,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.pop(context),
           ),
         ),
-        body: Padding(
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -118,16 +116,11 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                 ),
               ),
               const SizedBox(height: 40),
-              
-              // OTP Input Boxes
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: List.generate(6, (i) => _otpBox(i, colors)),
               ),
-              
               const SizedBox(height: 40),
-              
-              // Verify Button
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -139,7 +132,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                     ),
                   ),
                   onPressed: loading ? null : _verifyOtp,
-                  child: loading 
+                  child: loading
                       ? const SizedBox(
                           height: 20,
                           width: 20,
@@ -151,13 +144,9 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
                         ),
                 ),
               ),
-              
               const SizedBox(height: 20),
-              
-              // Resend OTP option
               TextButton(
                 onPressed: loading ? null : () {
-                  // TODO: Implement resend OTP
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text("Resend OTP")),
                   );

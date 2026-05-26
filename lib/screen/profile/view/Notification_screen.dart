@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
+import 'package:spensr/services/currency_service.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -15,7 +16,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   void initState() {
     super.initState();
-    // Mark all as read when screen opens
     Future.microtask(
       () => context.read<NotificationViewModel>().markAllRead(),
     );
@@ -23,9 +23,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final vm     = context.watch<NotificationViewModel>();
-    final isDark = context.watch<AppThemeManager>().isDark;
-
+    final vm       = context.watch<NotificationViewModel>();
+    final isDark   = context.watch<AppThemeManager>().isDark;
+    final currency = context.watch<CurrencyProvider>().symbol;
     final bgColor   = isDark ? const Color(0xFF071126) : const Color(0xFFF0F4FF);
     final cardColor = isDark ? const Color(0xFF0A1633) : Colors.white;
 
@@ -59,7 +59,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
               : RefreshIndicator(
                   color: const Color(0xFF6366F1),
                   onRefresh: () async {
-                    // Stream auto-updates but pull-to-refresh feels natural
                     await Future.delayed(const Duration(milliseconds: 500));
                   },
                   child: ListView(
@@ -68,14 +67,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       if (vm.todayItems.isNotEmpty) ...[
                         _sectionLabel('Today', vm.todayItems.length, isDark),
                         ...vm.todayItems.map(
-                          (n) => _tile(context, n, cardColor, isDark),
+                          (n) => _tile(context, n, cardColor, isDark, currency),
                         ),
                       ],
                       if (vm.earlierItems.isNotEmpty) ...[
                         const SizedBox(height: 20),
                         _sectionLabel('Earlier', vm.earlierItems.length, isDark),
                         ...vm.earlierItems.map(
-                          (n) => _tile(context, n, cardColor, isDark),
+                          (n) => _tile(context, n, cardColor, isDark, currency),
                         ),
                       ],
                       const SizedBox(height: 80),
@@ -85,7 +84,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // ── Empty state ─────────────────────────────────────────────────────────────
   Widget _buildEmpty(bool isDark) {
     return Center(
       child: Column(
@@ -101,7 +99,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             'No notifications yet',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.bold,
               color: isDark ? Colors.white38 : Colors.black38,
             ),
           ),
@@ -119,7 +117,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // ── Section label ───────────────────────────────────────────────────────────
   Widget _sectionLabel(String text, int count, bool isDark) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -150,19 +147,24 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // ── Notification tile ───────────────────────────────────────────────────────
   Widget _tile(
     BuildContext context,
     NotificationItem n,
     Color cardColor,
     bool isDark,
+    String currency,
   ) {
     final (icon, color) = switch (n.type) {
-      'transaction' => (Icons.receipt_long_rounded,          Colors.blue),
+      'transaction' => (Icons.receipt_long_rounded,           Colors.blue),
       'payment'     => (Icons.account_balance_wallet_rounded, Colors.green),
-      'system'      => (Icons.campaign_rounded,              Colors.purple),
-      _             => (Icons.notifications_rounded,         Colors.grey),
+      'system'      => (Icons.campaign_rounded,               Colors.purple),
+      _             => (Icons.notifications_rounded,          Colors.grey),
     };
+
+    final formattedBody = n.body.replaceAll(
+      RegExp(r'Rs\.|₹|\$|€|£|¥|A\$|C\$'),
+      currency,
+    );
 
     return Dismissible(
       key: Key(n.id),
@@ -207,7 +209,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Icon ───────────────────────────────────────────────────────
               Container(
                 width: 42,
                 height: 42,
@@ -218,8 +219,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 child: Icon(icon, color: color, size: 20),
               ),
               const SizedBox(width: 14),
-
-              // ── Title + body ────────────────────────────────────────────────
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +233,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      n.body,
+                      formattedBody,
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? Colors.white60 : Colors.black54,
@@ -245,7 +244,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

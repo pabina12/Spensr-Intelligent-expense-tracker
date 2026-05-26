@@ -18,20 +18,20 @@ const getUserByEmail = async (email) => {
     const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       console.warn('[getUserByEmail] No user found for:', normalizedEmail);
-      return { uid: null, fcmToken: null };
+      return { uid: null, fcmToken: null, currencySymbol: 'Rs.' };
     }
     console.log('[getUserByEmail] ✅ Found user, fcmToken:', user.fcmToken ? 'present' : 'missing');
     return {
-      uid:      user.firebaseUid ?? null,
-      fcmToken: user.fcmToken    ?? null,
+      uid:            user.firebaseUid    ?? null,
+      fcmToken:       user.fcmToken       ?? null,
+      currencySymbol: user.currencySymbol ?? 'Rs.',
     };
   } catch (err) {
     console.error('[getUserByEmail] ❌', err.message);
-    return { uid: null, fcmToken: null };
+    return { uid: null, fcmToken: null, currencySymbol: 'Rs.' };
   }
 };
 
-// FIX: accepts plain values instead of relying on toObject() spread
 const checkAndSendBudgetAlert = async (budget, newSpent, email) => {
   console.log('[BudgetAlert] checking:', {
     id: budget._id,
@@ -56,10 +56,10 @@ const checkAndSendBudgetAlert = async (budget, newSpent, email) => {
   console.log('[BudgetAlert] newSpent:', newSpent, '| threshold:', threshold);
 
   if (newSpent >= threshold) {
-    const budgetType = budget.category ? `${budget.category} category` : 'overall';
+    const budgetType     = budget.category ? `${budget.category} category` : 'overall';
     const percentageUsed = Math.round((newSpent / budget.limitAmount) * 100);
 
-    const { fcmToken } = await getUserByEmail(email);
+    const { fcmToken, currencySymbol } = await getUserByEmail(email);
     console.log('[BudgetAlert] fcmToken:', fcmToken ? 'found ✅' : 'missing ❌');
 
     if (fcmToken) {
@@ -68,7 +68,7 @@ const checkAndSendBudgetAlert = async (budget, newSpent, email) => {
           token: fcmToken,
           type: 'budget_alert',
           title: '💰 Budget Alert!',
-          body: `You've used ${percentageUsed}% of your ${budgetType} budget (Rs. ${newSpent.toFixed(2)} of Rs. ${budget.limitAmount})`,
+          body: `You've used ${percentageUsed}% of your ${budgetType} budget (${currencySymbol} ${newSpent.toFixed(2)} of ${currencySymbol} ${budget.limitAmount})`,
           metadata: {
             budgetId: budget._id.toString(),
             category: budget.category || 'overall',
@@ -82,13 +82,11 @@ const checkAndSendBudgetAlert = async (budget, newSpent, email) => {
       }
     }
 
-    // FIX: use findByIdAndUpdate to guarantee the write
     await Budget.findByIdAndUpdate(budget._id, { $set: { alertSent: true } });
     console.log('[BudgetAlert] alertSent marked true for', budget._id);
   }
 };
 
-// FIX: reset alertSent at the start of each new month
 const resetAlertSentIfNewMonth = async (budget, currentMonthYear) => {
   if (budget.alertSentMonth && budget.alertSentMonth !== currentMonthYear) {
     await Budget.findByIdAndUpdate(budget._id, {
@@ -106,7 +104,6 @@ const updateBudgetsForTransaction = async (email, category, amount, isIncome) =>
   const budgetMonth = getCurrentMonthYear();
 
   try {
-    // ── Overall budget ──────────────────────────────────────────
     const overallBudget = await Budget.findOne({
       email: normalizedEmail,
       monthYear: budgetMonth,
@@ -118,11 +115,11 @@ const updateBudgetsForTransaction = async (email, category, amount, isIncome) =>
 
       const result = await Budget.findByIdAndUpdate(
         overallBudget._id,
-        { 
+        {
           $inc: { spent: amount },
           $set: { alertSentMonth: budgetMonth },
         },
-        { new: true } // FIX: get the updated doc back
+        { new: true }
       );
 
       console.log('[Transaction] overall budget spent after update:', result.spent);
@@ -131,7 +128,6 @@ const updateBudgetsForTransaction = async (email, category, amount, isIncome) =>
       console.log('[Transaction] no overall budget found for', budgetMonth);
     }
 
-    // ── Category budget ─────────────────────────────────────────
     const categoryBudget = await Budget.findOne({
       email: normalizedEmail,
       monthYear: budgetMonth,
@@ -177,7 +173,7 @@ exports.addTransaction = async (req, res) => {
 
     const savedTransaction = await newTransaction.save();
 
-    const { uid, fcmToken } = await getUserByEmail(normalizedEmail);
+    const { uid, fcmToken, currencySymbol } = await getUserByEmail(normalizedEmail);
     console.log('🔑 fcmToken found:', fcmToken ? 'YES ✅' : 'NO ❌');
 
     const prefix = isIncome ? '💰 Income' : '💸 Expense';
@@ -189,7 +185,7 @@ exports.addTransaction = async (req, res) => {
         token:    fcmToken,
         type:     'transaction',
         title:    `${prefix} Added`,
-        body:     `${emoji ?? ''} ${title} — ${sign}Rs. ${amount}`.trim(),
+        body:     `${emoji ?? ''} ${title} — ${sign}${currencySymbol} ${amount}`.trim(),
         metadata: {
           transactionId: savedTransaction._id.toString(),
           category,
@@ -198,7 +194,6 @@ exports.addTransaction = async (req, res) => {
         },
       });
     } catch (notifErr) {
-      // Don't fail the whole request if notification fails
       console.error('[addTransaction] transaction notification failed:', notifErr.message);
     }
 

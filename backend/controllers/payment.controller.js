@@ -21,8 +21,8 @@ const notifyUser = async (user, title, body) => {
   if (!user) return;
   try {
     await sendNotification({
-      token:  user.fcmToken  ?? null,
-      userId: user.firebaseUid ?? null,
+      token:  user.fcmToken     ?? null,
+      userId: user.firebaseUid  ?? null,
       type:   'payment',
       title,
       body,
@@ -33,12 +33,10 @@ const notifyUser = async (user, title, body) => {
   }
 };
 
-// ─── POST /api/payment/activate-trial ────────────────────────────────────────
 exports.activateTrial = async (req, res, next) => {
   try {
     const user = req.user;
 
-    // Block if user already used trial at any point in the past
     const alreadyUsedTrial = user.paymentHistory?.some(p => p.plan === 'trial');
     if (alreadyUsedTrial) {
       return res.status(400).json({
@@ -46,7 +44,6 @@ exports.activateTrial = async (req, res, next) => {
       });
     }
 
-    // Block if user already has an active paid plan (trial users CAN buy paid plans)
     const hasPaidActivePlan =
       user.isPremium &&
       user.plan !== 'free' &&
@@ -62,9 +59,8 @@ exports.activateTrial = async (req, res, next) => {
     const now        = new Date();
     const expiryDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-    // Use findById + save so the pre-save hook runs and sets features correctly
     const userRecord = await User.findById(user._id);
-    userRecord.plan          = 'trial';
+    userRecord.plan           = 'trial';
     userRecord.planStartDate  = now;
     userRecord.planExpiryDate = expiryDate;
     userRecord.isPremium      = true;
@@ -91,7 +87,6 @@ exports.activateTrial = async (req, res, next) => {
   }
 };
 
-// ─── POST /api/payment/initiate ───────────────────────────────────────────────
 exports.initiate = async (req, res, next) => {
   try {
     let planKey = String(req.body.plan || '').toLowerCase();
@@ -105,7 +100,6 @@ exports.initiate = async (req, res, next) => {
 
     const user = req.user;
 
-    // Block only if user has an active NON-trial paid plan
     const hasActivePaidPlan =
       user.isPremium &&
       user.plan !== 'free' &&
@@ -141,7 +135,6 @@ exports.initiate = async (req, res, next) => {
   }
 };
 
-// ─── POST /api/payment/verify-and-activate ────────────────────────────────────
 exports.verifyAndActivate = async (req, res, next) => {
   try {
     const { refId, txnId, totalAmount, plan } = req.body;
@@ -168,12 +161,11 @@ exports.verifyAndActivate = async (req, res, next) => {
     const now    = new Date();
     const expiry = config.days ? new Date(Date.now() + config.days * 24 * 60 * 60 * 1000) : null;
 
-    // Use findById + save so the pre-save hook runs and sets features correctly
     const userRecord = await User.findById(req.user._id);
     if (!userRecord)
       return res.status(404).json({ message: 'User not found' });
 
-    userRecord.plan          = planKey;
+    userRecord.plan           = planKey;
     userRecord.isPremium      = true;
     userRecord.planStartDate  = now;
     userRecord.planExpiryDate = expiry;
@@ -201,7 +193,6 @@ exports.verifyAndActivate = async (req, res, next) => {
   }
 };
 
-// ─── GET /api/payment/plan ────────────────────────────────────────────────────
 exports.getPlan = async (req, res, next) => {
   try {
     return res.status(200).json({ status: 'success', data: buildPlanInfo(req.user) });
@@ -210,9 +201,6 @@ exports.getPlan = async (req, res, next) => {
   }
 };
 
-// ─── LEGACY: POST /api/transactions/activate-premium ─────────────────────────
-// Kept for backward compatibility but now uses findById + save
-// so the pre-save hook always runs and features are set correctly.
 exports.activatePremium = async (req, res, next) => {
   try {
     let planKey = String(req.body.plan || '').toLowerCase();
@@ -227,11 +215,9 @@ exports.activatePremium = async (req, res, next) => {
     const now        = new Date();
     const expiryDate = config.days ? new Date(now.getTime() + config.days * 24 * 60 * 60 * 1000) : null;
 
-    // findById + save ensures pre-save hook fires and features are set correctly
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // Block if user already has an active NON-trial paid plan
     const hasActivePaidPlan =
       user.isPremium &&
       user.plan !== 'free' &&

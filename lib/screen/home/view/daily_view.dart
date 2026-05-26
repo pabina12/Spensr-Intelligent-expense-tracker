@@ -1,22 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:spensr/services/currency_service.dart';
+import 'package:spensr/common/ui/spensr_card.dart';
 import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/screen/home/viewmodel/home_viewmodel.dart';
 import 'package:spensr/services/transaction_service.dart';
 import 'package:intl/intl.dart';
 
-class DailyView extends StatelessWidget {
+class DailyView extends StatefulWidget {
+  @override
+  State<DailyView> createState() => _DailyViewState();
+}
+
+class _DailyViewState extends State<DailyView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<TransactionService>().fetchTransactions();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors              = AppColors.of(context);
-    final currency            = context.watch<CurrencyProvider>().symbol;
-    final homeViewModel       = Provider.of<HomeViewModel>(context);
-    final transactionService  = Provider.of<TransactionService>(context);
+    final colors = AppColors.of(context);
+    final currency = context.watch<CurrencyProvider>().symbol;
+    final homeViewModel = Provider.of<HomeViewModel>(context);
+    final transactionService = Provider.of<TransactionService>(context);
 
-    final today      = DateTime.now();
+    final today = DateTime.now();
     final todayStart = DateTime(today.year, today.month, today.day);
-    final todayEnd   = todayStart.add(const Duration(days: 1));
+    final todayEnd = todayStart.add(const Duration(days: 1));
 
     final dailyTransactions = transactionService.transactions.where((tx) {
       if (tx.createdAt == null) return false;
@@ -31,7 +45,7 @@ class DailyView extends StatelessWidget {
         .where((tx) => tx.isIncome == true)
         .fold(0.0, (sum, tx) => sum + (tx.amount ?? 0));
 
-    final balance    = dailyIncome - dailyExpense;
+    final balance = dailyIncome - dailyExpense;
     final isPositive = balance >= 0;
 
     return Padding(
@@ -40,52 +54,21 @@ class DailyView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Expense / Income cards ──────────────────────────────────────
             Row(
               children: [
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colors.containerBG,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text("Expense",
-                            style: TextStyle(fontSize: 14, color: colors.disabledText)),
-                        const SizedBox(height: 4),
-                        Text(
-                          "-$currency${dailyExpense.toStringAsFixed(2)}",
-                          style: const TextStyle(
-                              fontSize: 28, fontWeight: FontWeight.w700, color: Colors.red),
-                        ),
-                      ],
-                    ),
+                  child: SummaryTile(
+                    label: 'Expense',
+                    amount: '$currency${dailyExpense.toStringAsFixed(2)}',
+                    isIncome: false,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colors.containerBG,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text("Income",
-                            style: TextStyle(fontSize: 14, color: colors.disabledText)),
-                        const SizedBox(height: 4),
-                        Text(
-                          "+$currency${dailyIncome.toStringAsFixed(2)}",
-                          style: const TextStyle(
-                              fontSize: 28, fontWeight: FontWeight.w700, color: Colors.green),
-                        ),
-                      ],
-                    ),
+                  child: SummaryTile(
+                    label: 'Income',
+                    amount: '$currency${dailyIncome.toStringAsFixed(2)}',
+                    isIncome: true,
                   ),
                 ),
               ],
@@ -101,7 +84,6 @@ class DailyView extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ── Transaction list ────────────────────────────────────────────
             if (transactionService.isLoading)
               Center(
                 child: Padding(
@@ -124,22 +106,21 @@ class DailyView extends StatelessWidget {
             else
               Column(
                 children: dailyTransactions.map((tx) {
-                  final isIncome   = tx.isIncome ?? false;
-                  final iconColor  = isIncome ? Colors.green : Colors.red;
-                  final time       = tx.createdAt != null
+                  final isIncome = tx.isIncome ?? false;
+                  final iconColor = isIncome ? colors.incomeColor : colors.expenseColor;
+                  final time = tx.createdAt != null
                       ? DateFormat('h:mm a').format(tx.createdAt!)
                       : '';
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                        color: colors.containerBG,
-                        borderRadius: BorderRadius.circular(12)),
+                    decoration: colors.cardDecoration(radius: 12),
                     child: Row(
                       children: [
                         Container(
-                          width: 40, height: 40,
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: iconColor.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(8),
@@ -179,7 +160,6 @@ class DailyView extends StatelessWidget {
                 }).toList(),
               ),
 
-            // ── Refresh ─────────────────────────────────────────────────────
             if (!transactionService.isLoading)
               Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -201,15 +181,14 @@ class DailyView extends StatelessWidget {
                 ),
               ),
 
-            // ── Balance card ────────────────────────────────────────────────
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.containerBG,
-                borderRadius: BorderRadius.circular(16),
+              decoration: colors.cardDecoration(radius: 16).copyWith(
                 border: Border.all(
-                    color: isPositive ? Colors.green : Colors.red, width: 2),
+                  color: isPositive ? colors.incomeColor : colors.expenseColor,
+                  width: 2,
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -221,7 +200,7 @@ class DailyView extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: isPositive ? Colors.green : Colors.red),
+                        color: isPositive ? colors.incomeColor : colors.expenseColor),
                   ),
                 ],
               ),

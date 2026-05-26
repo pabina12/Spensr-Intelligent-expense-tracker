@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spensr/common/ui/custom_loader.dart';
 import 'package:spensr/theme/app_colors.dart';
+import 'package:spensr/theme/app_gradients.dart';
 
 class CustomGradientButton extends StatelessWidget {
   final Function()? onPressed;
@@ -27,19 +28,7 @@ class CustomGradientButton extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: onPressed == null ? disabledColor : null,
-          gradient:
-              onPressed != null
-                  ? const LinearGradient(
-                    colors: [
-                      Color(0xFF20B9F0),
-                      Color(0xFF0094FF),
-                      Color(0xFF97A1FC),
-                    ],
-                    stops: [0.0, 0.51, 1.0],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  )
-                  : null,
+          gradient: onPressed != null ? AppGradients.button : null,
           borderRadius: BorderRadius.all(Radius.circular(borderRadius)),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -52,10 +41,7 @@ class CustomGradientButton extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color:
-                        onPressed == null
-                            ? Colors.white30
-                            : (AppColors.of(context).primaryText),
+                    color: onPressed == null ? Colors.white30 : Colors.white,
                   ),
                 ),
       ),

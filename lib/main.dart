@@ -16,6 +16,8 @@ import 'package:spensr/screen/home/viewmodel/home_viewmodel.dart';
 import 'package:spensr/services/notification_service.dart';
 import 'package:spensr/services/token_service.dart';
 import 'package:spensr/services/transaction_service.dart';
+import 'package:spensr/theme/app_colors.dart';
+import 'package:spensr/theme/app_theme.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:spensr/firebase_options.dart';
 import 'package:spensr/services/budget_service.dart';
@@ -89,9 +91,12 @@ class SpensrApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeManager = context.watch<AppThemeManager>();
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: context.watch<AppThemeManager>().theme,
+      theme: AppTheme.light(AppColors.light()),
+      darkTheme: AppTheme.dark(AppColors.dark()),
+      themeMode: themeManager.isDark ? ThemeMode.dark : ThemeMode.light,
       home: FutureBuilder<_AppStartState>(
         future: _resolveStartState(),
         builder: (context, snapshot) {

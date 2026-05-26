@@ -12,6 +12,7 @@ import 'package:spensr/screen/profile/viewmodel/profile_viewmodel.dart';
 import 'package:spensr/screen/authentication/view/login_page.dart';
 import 'package:spensr/screen/subscription/view/premium_page.dart';
 import 'package:spensr/services/transaction_service.dart';
+import 'package:spensr/theme/app_colors.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:spensr/screen/home/budget/view/budget_management_screen.dart';
 import 'dart:io';
@@ -279,15 +280,16 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
   Widget build(BuildContext context) {
     final vm = context.watch<ProfileViewModel>();
     final themeManager = context.watch<AppThemeManager>();
-    final isDark = themeManager.isDark;
+    final colors = AppColors.of(context);
+    final isDark = colors.isDark;
 
-    final bgColor = isDark ? const Color(0xFF071126) : const Color(0xFFF0F4FF);
-    final cardColor = isDark ? const Color(0xFF0A1633) : Colors.white;
-    final titleColor = isDark ? Colors.white : const Color(0xFF1A1D23);
-    final subtitleColor = isDark ? Colors.white38 : Colors.black38;
-    final menuTextColor = isDark ? Colors.white : const Color(0xFF1A1D23);
-    final menuTrailColor = isDark ? Colors.white24 : Colors.black26;
-    final logoutBG = isDark ? const Color(0xFF1B2544) : const Color(0xFFEEF2FF);
+    final bgColor = colors.backgroundColor;
+    final cardColor = colors.cardBackground;
+    final titleColor = colors.primaryText;
+    final subtitleColor = colors.subtitleText;
+    final menuTextColor = colors.primaryText;
+    final menuTrailColor = colors.divider;
+    final logoutBG = colors.tileBG;
 
     return Scaffold(
       backgroundColor: bgColor,
