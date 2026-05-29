@@ -335,8 +335,11 @@ Output:''';
     );
   }
 
-  String? _matchCategory(String? model, List<String> valid) {
-    if (model == null || valid.isEmpty) return null;
+ String? _matchCategory(String? model, List<String> valid) {
+  if (model == null) return null;
+
+  // ── If valid list has entries, match against them ────────────
+  if (valid.isNotEmpty) {
     if (valid.contains(model)) return model;
     final lower = model.toLowerCase();
     for (final v in valid) {
@@ -354,9 +357,21 @@ Output:''';
       final score = StringSimilarity.compareTwoStrings(lower, v.toLowerCase());
       if (score > bestScore && score >= 0.4) { bestScore = score; best = v; }
     }
-    return best;
+    if (best != null) return best;
   }
 
+  // ── Fallback: match against built-in _categoryKeywords ───────
+  // This handles the case when categories list is empty
+  final lower = model.toLowerCase();
+  for (final entry in _categoryKeywords.entries) {
+    if (entry.key.toLowerCase() == lower) return entry.key;
+    for (final kw in entry.value) {
+      if (lower.contains(kw.toLowerCase())) return entry.key;
+    }
+  }
+
+  return model; // return as-is if nothing matched
+}
   bool? _inferIncome(String text) {
     final lower = text.toLowerCase();
     for (final kw in _incomeKeywords) {

@@ -35,7 +35,6 @@ class _WeeklyViewState extends State<WeeklyView> {
 
     final chartEntries = _buildWeeklyChartEntries(transactionService, weekStart);
 
-    // Filtered transactions based on selected bar
     final List<dynamic> displayTransactions;
     final String sectionLabel;
     if (_selectedBarIndex != null) {
@@ -43,8 +42,7 @@ class _WeeklyViewState extends State<WeeklyView> {
       displayTransactions = transactionService.getTransactionsForDay(
         DateTime(selectedDay.year, selectedDay.month, selectedDay.day),
       );
-      sectionLabel =
-          DateFormat('EEEE, MMM d').format(selectedDay);
+      sectionLabel = DateFormat('EEEE, MMM d').format(selectedDay);
     } else {
       displayTransactions = allWeekTransactions;
       sectionLabel = 'This Week';
@@ -113,8 +111,7 @@ class _WeeklyViewState extends State<WeeklyView> {
                 GestureDetector(
                   onTap: () => setState(() => _selectedBarIndex = null),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: colors.primary.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -143,7 +140,8 @@ class _WeeklyViewState extends State<WeeklyView> {
             ],
           ),
           const SizedBox(height: 16),
-          if (transactionService.isLoading)
+          // ── Only show spinner if loading AND no data yet ────────────────
+          if (transactionService.isLoading && transactionService.transactions.isEmpty)
             Center(child: CircularProgressIndicator(color: colors.primary))
           else if (displayTransactions.isEmpty)
             _buildEmptyState(colors, _selectedBarIndex != null)
@@ -216,8 +214,7 @@ class _WeeklyViewState extends State<WeeklyView> {
                 ),
                 Text(
                   '${tx.category ?? 'General'}${time.isNotEmpty ? ' • $time' : ''}',
-                  style:
-                      TextStyle(fontSize: 12, color: colors.disabledText),
+                  style: TextStyle(fontSize: 12, color: colors.disabledText),
                 ),
               ],
             ),

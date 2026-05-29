@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -210,6 +210,9 @@ Future<void> _manualStop() async {
       notifyListeners();
       return;
     }
+  if (_categories.isEmpty) {
+    await fetchCategories();
+  }
 
     _state = VoiceState.processing;
     notifyListeners();

@@ -17,7 +17,11 @@ class _DailyViewState extends State<DailyView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<TransactionService>().fetchTransactions();
+      final service = context.read<TransactionService>();
+      // Only fetch from network if we have no cached data
+      if (service.transactions.isEmpty) {
+        service.fetchTransactions();
+      }
     });
   }
 
@@ -84,7 +88,8 @@ class _DailyViewState extends State<DailyView> {
 
             const SizedBox(height: 16),
 
-            if (transactionService.isLoading)
+            // ── Only show spinner if loading AND no data yet ──────────────
+            if (transactionService.isLoading && transactionService.transactions.isEmpty)
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:spensr/config/api_config.dart';
 import 'package:stacked/stacked.dart';
 import 'package:http/http.dart' as http;
@@ -107,32 +108,53 @@ class AddTransactionViewModel extends BaseViewModel {
   }
 
   Future<void> fetchCategories() async {
+  if (_isDisposed) return;
+  setBusy(true);
+  try {
+    final String? userEmail = await TokenService.getUserEmail();
     if (_isDisposed) return;
-    setBusy(true);
-    try {
-      final String? userEmail = await TokenService.getUserEmail();
-      if (_isDisposed) return;                          // guard after await
 
-      final cleanEmail = userEmail?.trim() ?? "";
+    final cleanEmail = userEmail?.trim() ?? "";
+
+    // ── Try network first ────────────────────────────
+    try {
       final response = await http.get(
         Uri.parse('$_baseUrl/categories?email=$cleanEmail'),
-      );
-      if (_isDisposed) return;                          // guard after await
+      ).timeout(const Duration(seconds: 8));
+      if (_isDisposed) return;
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         _categories = data.map((item) => Category.fromJson(item)).toList();
-        debugPrint('DEBUG: Found ${_categories.length} categories for $cleanEmail');
+
+        // ── Save to cache ─────────────────────────────
+        final box = await Hive.openBox('categories_cache');
+        await box.put('data_$cleanEmail', response.body);
+        debugPrint('✅ Categories cached: ${_categories.length}');
       }
-    } catch (e) {
-      debugPrint('Error: $e');
-    } finally {
-      if (!_isDisposed) {
-        setBusy(false);
-        notifyListeners();
+    } catch (networkError) {
+      // ── Load from cache ───────────────────────────
+      debugPrint('📦 Offline, loading categories from cache');
+      final box = await Hive.openBox('categories_cache');
+      final cached = box.get('data_$cleanEmail');
+      if (cached != null) {
+        final List<dynamic> data = jsonDecode(cached);
+        _categories = data.map((item) => Category.fromJson(item)).toList();
+        debugPrint('✅ Loaded ${_categories.length} categories from cache');
+      } else {
+        debugPrint('⚠️ No category cache available');
       }
     }
+
+  } catch (e) {
+    debugPrint('Error: $e');
+  } finally {
+    if (!_isDisposed) {
+      setBusy(false);
+      notifyListeners();
+    }
   }
+}
 
   Future<void> updateTransaction() async {
     if (_isDisposed) return;

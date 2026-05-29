@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/config/api_config.dart';
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
@@ -24,9 +25,36 @@ class TransactionService extends ChangeNotifier {
 
   String? _error;
   String? get error => _error;
+  VoidCallback? onTransactionsUpdated;
 
+  // ── Constructor: load cache immediately, then fetch from network ──────────
   TransactionService() {
-    fetchTransactions();
+    _loadCacheFirst().then((_) => fetchTransactions());
+  }
+
+  // ── Load cache before network so UI shows data instantly ─────────────────
+  Future<void> _loadCacheFirst() async {
+    try {
+      final String? userEmail = await TokenService.getUserEmail();
+      if (userEmail == null || userEmail.isEmpty) return;
+
+      final box = await Hive.openBox('transaction_service_cache');
+      final cached = box.get('txns_$userEmail');
+      if (cached != null) {
+        final List<dynamic> data = json.decode(cached);
+        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+        _transactions.sort((a, b) {
+          final aDate = a.createdAt ?? DateTime(0);
+          final bDate = b.createdAt ?? DateTime(0);
+          return bDate.compareTo(aDate);
+        });
+        _transactionsStreamController.add(_transactions);
+        notifyListeners();
+        debugPrint('✅ Cache preloaded: ${_transactions.length} transactions');
+      }
+    } catch (e) {
+      debugPrint('Cache preload error: $e');
+    }
   }
 
   void clearData() {
@@ -40,6 +68,7 @@ class TransactionService extends ChangeNotifier {
     clearData();
   }
 
+  // ── Fetch transactions: network first, fallback to cache ─────────────────
   Future<void> fetchTransactions() async {
     _isLoading = true;
     _error = null;
@@ -55,38 +84,76 @@ class TransactionService extends ChangeNotifier {
         return;
       }
 
-      final response = await http.get(
-        Uri.parse('${ApiConfig.transactions}?email=$userEmail'), 
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-      );
+      // ── Try network first ──────────────────────────────────────────────
+      try {
+        final response = await http.get(
+          Uri.parse('${ApiConfig.transactions}?email=$userEmail'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ).timeout(const Duration(seconds: 8));
 
-      if (response.statusCode == 200) {
-        final List<dynamic> data = json.decode(response.body);
-        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+        if (response.statusCode == 200) {
+          final List<dynamic> data = json.decode(response.body);
+          _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
 
-        _transactions.sort((a, b) {
-          final aDate = a.createdAt ?? DateTime(0);
-          final bDate = b.createdAt ?? DateTime(0);
-          return bDate.compareTo(aDate);
-        });
+          _transactions.sort((a, b) {
+            final aDate = a.createdAt ?? DateTime(0);
+            final bDate = b.createdAt ?? DateTime(0);
+            return bDate.compareTo(aDate);
+          });
 
-        _lastUpdated = DateTime.now();
-        _transactionsStreamController.add(_transactions);
-      } else {
-        _error = 'Failed to load transactions: ${response.statusCode}';
+          // ── Save to cache ────────────────────────────────────────────
+          final box = await Hive.openBox('transaction_service_cache');
+          await box.put('txns_$userEmail', response.body);
+          debugPrint('✅ TransactionService: cached ${_transactions.length} transactions');
+
+          _lastUpdated = DateTime.now();
+          _transactionsStreamController.add(_transactions);
+          _error = null;
+        } else {
+          _error = 'Failed to load transactions: ${response.statusCode}';
+        }
+
+      } catch (networkError) {
+        // ── Offline: load from cache ─────────────────────────────────
+        debugPrint('📦 TransactionService offline, loading from cache');
+        final box = await Hive.openBox('transaction_service_cache');
+        final String? userEmail2 = await TokenService.getUserEmail();
+        final cached = box.get('txns_$userEmail2');
+
+        if (cached != null) {
+          final List<dynamic> data = json.decode(cached);
+          _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+
+          _transactions.sort((a, b) {
+            final aDate = a.createdAt ?? DateTime(0);
+            final bDate = b.createdAt ?? DateTime(0);
+            return bDate.compareTo(aDate);
+          });
+
+          _transactionsStreamController.add(_transactions);
+          _error = null;
+          debugPrint('✅ TransactionService: loaded ${_transactions.length} from cache');
+        } else {
+          // Only clear if we don't already have data from _loadCacheFirst
+          if (_transactions.isEmpty) {
+            _error = 'You are offline and no cached data is available.';
+            _transactionsStreamController.add([]);
+          }
+          debugPrint('⚠️ TransactionService: no cache available');
+        }
       }
-    } catch (e) {
-      _error = 'Sync Error: $e';
-      print('Sync Error: $e');
+
     } finally {
       _isLoading = false;
       notifyListeners();
+      onTransactionsUpdated?.call(); 
     }
   }
 
+  // ── Add transaction: online saves to server, offline queues locally ───────
   Future<bool> addTransaction({
     required String title,
     required double amount,
@@ -103,7 +170,7 @@ class TransactionService extends ChangeNotifier {
       return false;
     }
 
-    final body = jsonEncode({
+    final transactionData = {
       'email': userEmail,
       'title': title,
       'amount': amount,
@@ -111,21 +178,20 @@ class TransactionService extends ChangeNotifier {
       'emoji': emoji,
       'isIncome': isIncome,
       'createdAt': DateTime.now().toIso8601String(),
-    });
+    };
 
     _isLoading = true;
     notifyListeners();
 
     try {
       final response = await http.post(
-        Uri.parse(ApiConfig.transactions), // ✅
+        Uri.parse(ApiConfig.transactions),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
         },
-        body: body,
-      );
+        body: jsonEncode(transactionData),
+      ).timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 201 || response.statusCode == 200) {
         await fetchTransactions();
@@ -134,15 +200,81 @@ class TransactionService extends ChangeNotifier {
         _error = 'Failed to add transaction: ${response.statusCode}';
         return false;
       }
+
     } catch (e) {
-      _error = 'Error adding transaction: $e';
-      return false;
+      // ── Offline: save to pending queue + show optimistically ──────────
+      debugPrint('📦 Offline: saving transaction to pending queue');
+      await _saveToPendingQueue(transactionData);
+
+      final tempTransaction = TransactionModel(
+        id: 'pending_${DateTime.now().millisecondsSinceEpoch}',
+        title: title,
+        amount: amount,
+        category: category,
+        emoji: emoji,
+        isIncome: isIncome,
+        createdAt: DateTime.now(),
+      );
+
+      _transactions.insert(0, tempTransaction);
+      _transactionsStreamController.add(_transactions);
+      notifyListeners();
+
+      return true;
+
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
+  // ── Save failed transaction to pending queue ──────────────────────────────
+  Future<void> _saveToPendingQueue(Map<String, dynamic> data) async {
+    final box = await Hive.openBox('pending_transactions');
+    final List pending = box.get('queue', defaultValue: <dynamic>[]) as List;
+    pending.add(jsonEncode(data));
+    await box.put('queue', pending);
+    debugPrint('📝 Pending queue size: ${pending.length}');
+  }
+
+  // ── Sync pending transactions when back online ────────────────────────────
+Future<void> syncPendingTransactions() async {
+  final box = await Hive.openBox('pending_transactions');
+  final List pending = box.get('queue', defaultValue: <dynamic>[]) as List;
+
+  if (pending.isEmpty) return;
+  debugPrint('🔄 Syncing ${pending.length} pending transactions...');
+
+  final List failed = [];
+
+  for (final item in pending) {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConfig.transactions),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: item,
+      ).timeout(const Duration(seconds: 8));
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        debugPrint('✅ Synced pending transaction');
+      } else {
+        failed.add(item);
+      }
+    } catch (e) {
+      failed.add(item);
+    }
+  }
+
+  await box.put('queue', failed);
+
+  // ── Always refresh from server after sync attempt ─────────
+  await fetchTransactions();
+  debugPrint('✅ Sync complete, refreshed from server');
+}
+  // ── Helpers ───────────────────────────────────────────────────────────────
   bool _isSameDay(DateTime date1, DateTime date2) {
     return date1.year == date2.year &&
         date1.month == date2.month &&

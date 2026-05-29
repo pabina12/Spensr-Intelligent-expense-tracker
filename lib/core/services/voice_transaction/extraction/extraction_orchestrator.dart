@@ -74,7 +74,7 @@ class ExtractionOrchestrator {
         : llm.amount ?? 0.0;
 
     final mergedTitle = (llm.title?.isNotEmpty == true) ? llm.title : rule.title;
-    final mergedCategory = rule.categoryTitle ?? llm.categoryTitle;
+    final mergedCategory = llm.categoryTitle ?? rule.categoryTitle;
 
     final base = (llm.confidence * 0.6) + (rule.confidence * 0.4);
     final isIncomeBonus = () {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
@@ -26,70 +27,86 @@ class BudgetService extends ChangeNotifier {
   String? get error => _error;
 
   // Fetch budgets for current month
-  Future<void> fetchBudgets(String email, {String? monthYear}) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+Future<void> fetchBudgets(String email, {String? monthYear}) async {
+  _isLoading = true;
+  _error = null;
+  notifyListeners();
 
+  try {
+    final token = await TokenService.getToken();
+    if (token == null) throw Exception('No authentication token found');
+
+    final params = {'email': email};
+    if (monthYear != null) params['monthYear'] = monthYear;
+
+    final uri = Uri.parse('$_baseUrl/budgets').replace(queryParameters: params);
+
+    // ── Try network first ──────────────────────────────
     try {
-      final token = await TokenService.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final params = {'email': email};
-      if (monthYear != null) {
-        params['monthYear'] = monthYear;
-      }
-
-      final uri = Uri.parse('$_baseUrl/budgets').replace(queryParameters: params);
-
-      final response = await http
-          .get(
+      final response = await http.get(
         uri,
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
         },
-      )
-          .timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
         _budgets = data.map((item) => BudgetModel.fromJson(item)).toList();
 
-        // Separate overall and category budgets
-        _overallBudget = _budgets.firstWhere(
-          (b) => b.category == null,
-          orElse: () => BudgetModel(),
-        );
-
-        _categoryBudgets = {};
-        for (var budget in _budgets) {
-          if (budget.category != null) {
-            _categoryBudgets[budget.category!] = budget;
-          }
-        }
+        // ── Save to cache ────────────────────────────
+        final box = await Hive.openBox('budget_cache');
+        final cacheKey = 'budgets_${email}_${monthYear ?? 'current'}';
+        await box.put(cacheKey, response.body);
+        debugPrint('✅ Budgets cached: ${_budgets.length}');
 
         _error = null;
       } else {
         throw Exception('Failed to fetch budgets: ${response.statusCode}');
       }
-    } on SocketException catch (e) {
-      _error = 'Network error: cannot reach server (${e.message})';
-      print('SocketException fetching budgets: $e');
-    } on TimeoutException catch (e) {
-      _error = 'Request timed out while fetching budgets';
-      print('TimeoutException fetching budgets: $e');
-    } catch (e) {
-      _error = e.toString();
-      print('Error fetching budgets: $e');
+
+    } catch (networkError) {
+      // ── Load from cache ──────────────────────────
+      debugPrint('📦 Offline, loading budgets from cache');
+      final box = await Hive.openBox('budget_cache');
+      final cacheKey = 'budgets_${email}_${monthYear ?? 'current'}';
+      final cached = box.get(cacheKey);
+
+      if (cached != null) {
+        final List<dynamic> data = jsonDecode(cached);
+        _budgets = data.map((item) => BudgetModel.fromJson(item)).toList();
+        debugPrint('✅ Loaded ${_budgets.length} budgets from cache');
+        _error = null;
+      } else {
+        _error = 'You are offline and no cached budget data is available.';
+        debugPrint('⚠️ No budget cache available');
+      }
     }
 
-    _isLoading = false;
-    notifyListeners();
+    // ── Separate overall and category budgets ──────
+    _overallBudget = _budgets.firstWhere(
+      (b) => b.category == null,
+      orElse: () => BudgetModel(),
+    );
+    _categoryBudgets = {};
+    for (var budget in _budgets) {
+      if (budget.category != null) {
+        _categoryBudgets[budget.category!] = budget;
+      }
+    }
+
+  } on SocketException catch (e) {
+    _error = 'Network error: ${e.message}';
+  } on TimeoutException catch (e) {
+    _error = 'Request timed out';
+  } catch (e) {
+    _error = e.toString();
   }
 
+  _isLoading = false;
+  notifyListeners();
+}
   // Get budget summary
   Future<Map<String, dynamic>> getBudgetSummary(String email, {String? monthYear}) async {
     try {

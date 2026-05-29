@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gemma/core/api/flutter_gemma.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:spensr/screen/bottom_navigation_screen.dart';
@@ -35,7 +37,7 @@ class MyHttpOverrides extends HttpOverrides {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = MyHttpOverrides();
-
+  await Hive.initFlutter(); // ✅ Hive initialized before anything else
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TokenService.fixEmailIfWrong();
   await NotificationService.initialize();
@@ -62,7 +64,17 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => TransactionService()),
         ChangeNotifierProvider(create: (_) => ProfileViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel()),
-        ChangeNotifierProvider(create: (_) => GetTransactionViewModel()),
+        ChangeNotifierProvider(
+  create: (context) {
+    final txService = context.read<TransactionService>();
+    final getVm = GetTransactionViewModel();
+    getVm.attachTransactionService(txService);
+    txService.onTransactionsUpdated = () {
+      getVm.getSyncedTransactions();
+    };
+    return getVm;
+  },
+),
         ChangeNotifierProvider(create: (_) => BudgetService()),
         ChangeNotifierProvider(
           create: (_) => NotificationViewModel()..startListening(),
@@ -76,19 +88,6 @@ Future<void> main() async {
 class SpensrApp extends StatelessWidget {
   const SpensrApp({super.key});
 
-  Future<_AppStartState> _resolveStartState() async {
-    await Future.delayed(const Duration(seconds: 3));
-
-    final token         = await TokenService.getToken();
-    final isLoggedIn    = token != null && token.isNotEmpty;
-    final needsCurrency = await CurrencyProvider().isFirstTime();
-
-    return _AppStartState(
-      isLoggedIn:    isLoggedIn,
-      needsCurrency: needsCurrency,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final themeManager = context.watch<AppThemeManager>();
@@ -97,35 +96,72 @@ class SpensrApp extends StatelessWidget {
       theme: AppTheme.light(AppColors.light()),
       darkTheme: AppTheme.dark(AppColors.dark()),
       themeMode: themeManager.isDark ? ThemeMode.dark : ThemeMode.light,
-      home: FutureBuilder<_AppStartState>(
-        future: _resolveStartState(),
-        builder: (context, snapshot) {
-          // ── Still loading — show splash ──────────────────────────────────
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SplashView();
-          }
-
-          final state = snapshot.data;
-
-          // ── Logged in — go straight to app ──────────────────────────────
-          if (state?.isLoggedIn == true) {
-            return const BottomNavigationScreen();
-          }
-
-          // ── Not logged in + no currency chosen yet — pick currency first ─
-          if (state?.needsCurrency == true) {
-            return const CurrencyPickerScreen();
-          }
-
-          // ── Not logged in + currency already set — show onboarding ───────
-          return const OnboardingView();
-        },
-      ),
+      home: const _ConnectivityWrapper(),
     );
   }
 }
 
-/// Simple data class to carry both flags out of the async resolve
+class _ConnectivityWrapper extends StatefulWidget {
+  const _ConnectivityWrapper();
+
+  @override
+  State<_ConnectivityWrapper> createState() => _ConnectivityWrapperState();
+}
+
+class _ConnectivityWrapperState extends State<_ConnectivityWrapper> {
+  @override
+  void initState() {
+    super.initState();
+
+    
+    Connectivity().onConnectivityChanged.listen((results) {
+      final isOnline = results is List
+          ? !(results as List).contains(ConnectivityResult.none)
+          : results != ConnectivityResult.none;
+      if (isOnline) {
+        final transactionService = Provider.of<TransactionService>(
+          context,
+          listen: false,
+        );
+        transactionService.syncPendingTransactions();
+        transactionService.fetchTransactions(); // refresh from server
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<_AppStartState>(
+      future: _resolveStartState(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SplashView();
+        }
+
+        final state = snapshot.data;
+
+        if (state?.isLoggedIn == true) {
+          return const BottomNavigationScreen();
+        }
+
+        if (state?.needsCurrency == true) {
+          return const CurrencyPickerScreen();
+        }
+
+        return const OnboardingView();
+      },
+    );
+  }
+
+  Future<_AppStartState> _resolveStartState() async {
+    await Future.delayed(const Duration(seconds: 3));
+    final token         = await TokenService.getToken();
+    final isLoggedIn    = token != null && token.isNotEmpty;
+    final needsCurrency = await CurrencyProvider().isFirstTime();
+    return _AppStartState(isLoggedIn: isLoggedIn, needsCurrency: needsCurrency);
+  }
+}
+
 class _AppStartState {
   final bool isLoggedIn;
   final bool needsCurrency;

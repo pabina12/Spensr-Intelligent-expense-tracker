@@ -7,6 +7,7 @@ import 'package:spensr/screen/text_transaction/viewmodel/add_transaction_view_mo
 import 'package:spensr/screen/text_transaction/viewmodel/get_transaction_view_model.dart';
 import 'package:spensr/theme/app_theme_manager.dart';
 import 'package:spensr/services/currency_service.dart';
+import 'package:spensr/services/transaction_service.dart';
 import 'dart:math' as math;
 
 enum DateFilter { week, month, threeMonths, year }
@@ -986,16 +987,41 @@ class _AddTransactionSheet extends StatelessWidget {
                     height: 60,
                     child: ElevatedButton(
                       onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
-                          ? () async {
-                              if (addViewModel.isEditing) {
-                                await addViewModel.updateTransaction();
-                              } else {
-                                await addViewModel.onSaveTransactionPressed();
-                              }
-                              Navigator.pop(context);
-                              await getViewModel.getSyncedTransactions();
-                            }
-                          : null,
+    ? () async {
+        bool success = false;
+        if (addViewModel.isEditing) {
+          await addViewModel.updateTransaction();
+          success = true;
+        } else {
+          final transactionService = Provider.of<TransactionService>(
+            context,
+            listen: false,
+          );
+          String emoji = addViewModel.isIncome ? "💰" : "💸";
+          try {
+            final matched = addViewModel.categories.firstWhere(
+              (c) => c.title.toLowerCase().trim() ==
+                  addViewModel.selectedCategory.toLowerCase().trim(),
+            );
+            emoji = matched.emoji;
+          } catch (_) {}
+          success = await transactionService.addTransaction(
+            title: addViewModel.transactionTitle.text.trim(),
+            amount: double.tryParse(addViewModel.transactionAmount.text) ?? 0,
+            category: addViewModel.selectedCategory,
+            emoji: emoji,
+            isIncome: addViewModel.isIncome,
+          );
+        }
+        if (success) {
+          addViewModel.transactionTitle.clear();
+          addViewModel.transactionAmount.clear();
+          addViewModel.selectCategory('');
+          Navigator.pop(context);
+          await getViewModel.getSyncedTransactions();
+        }
+      }
+    : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: addViewModel.isEditing ? Colors.blueAccent : colors.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

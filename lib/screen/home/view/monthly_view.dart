@@ -32,7 +32,6 @@ class _MonthlyViewState extends State<MonthlyView> {
     final balance = monthlyIncome - monthlyExpense;
     final isPositive = balance >= 0;
 
-    // Filter transactions by selected week
     const weekLabels = ['W1', 'W2', 'W3', 'W4'];
     final List<dynamic> displayTransactions;
     final String sectionLabel;
@@ -63,14 +62,12 @@ class _MonthlyViewState extends State<MonthlyView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Month navigator ──────────────────────────────────────────────
           SpensrCard(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  icon: Icon(Icons.arrow_back_ios,
-                      color: colors.primaryText, size: 20),
+                  icon: Icon(Icons.arrow_back_ios, color: colors.primaryText, size: 20),
                   onPressed: () {
                     setState(() => _selectedBarIndex = null);
                     homeViewModel.changeMonth(-1);
@@ -91,17 +88,14 @@ class _MonthlyViewState extends State<MonthlyView> {
                       'Total: $currency${balance.toStringAsFixed(2)}',
                       style: TextStyle(
                         fontSize: 14,
-                        color: isPositive
-                            ? colors.incomeColor
-                            : colors.expenseColor,
+                        color: isPositive ? colors.incomeColor : colors.expenseColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
                 IconButton(
-                  icon: Icon(Icons.arrow_forward_ios,
-                      color: colors.primaryText, size: 20),
+                  icon: Icon(Icons.arrow_forward_ios, color: colors.primaryText, size: 20),
                   onPressed: _canGoForward(homeViewModel.selectedDate)
                       ? () {
                           setState(() => _selectedBarIndex = null);
@@ -115,7 +109,6 @@ class _MonthlyViewState extends State<MonthlyView> {
 
           const SizedBox(height: 16),
 
-          // ── Summary tiles ────────────────────────────────────────────────
           Row(
             children: [
               Expanded(
@@ -138,7 +131,6 @@ class _MonthlyViewState extends State<MonthlyView> {
 
           const SizedBox(height: 16),
 
-          // ── Bar chart (tappable) ─────────────────────────────────────────
           SpendingBarChart(
             title: 'Monthly Spending by Week',
             entries: chartEntries,
@@ -154,7 +146,6 @@ class _MonthlyViewState extends State<MonthlyView> {
 
           const SizedBox(height: 24),
 
-          // ── Transaction list header ──────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -172,8 +163,7 @@ class _MonthlyViewState extends State<MonthlyView> {
                 GestureDetector(
                   onTap: () => setState(() => _selectedBarIndex = null),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: colors.primary.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -204,10 +194,10 @@ class _MonthlyViewState extends State<MonthlyView> {
 
           const SizedBox(height: 16),
 
-          // ── Transaction list ─────────────────────────────────────────────
           Consumer<TransactionService>(
             builder: (context, service, child) {
-              if (service.isLoading) {
+              // ── Only show spinner if loading AND no data yet ────────────
+              if (service.isLoading && service.transactions.isEmpty) {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
@@ -222,15 +212,13 @@ class _MonthlyViewState extends State<MonthlyView> {
                   decoration: colors.cardDecoration(radius: 12),
                   child: Column(
                     children: [
-                      Icon(Icons.receipt_long,
-                          size: 60, color: colors.disabledText),
+                      Icon(Icons.receipt_long, size: 60, color: colors.disabledText),
                       const SizedBox(height: 16),
                       Text(
                         _selectedBarIndex != null
                             ? 'No transactions in this week.'
                             : 'No transactions this month',
-                        style: TextStyle(
-                            fontSize: 16, color: colors.disabledText),
+                        style: TextStyle(fontSize: 16, color: colors.disabledText),
                       ),
                     ],
                   ),
@@ -240,8 +228,7 @@ class _MonthlyViewState extends State<MonthlyView> {
               return Column(
                 children: displayTransactions.take(10).map((tx) {
                   final isIncome = tx.isIncome ?? false;
-                  final iconColor =
-                      isIncome ? colors.incomeColor : colors.expenseColor;
+                  final iconColor = isIncome ? colors.incomeColor : colors.expenseColor;
                   final date = tx.createdAt != null
                       ? DateFormat('MMM d').format(tx.createdAt!)
                       : '';
@@ -260,9 +247,7 @@ class _MonthlyViewState extends State<MonthlyView> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
-                            isIncome
-                                ? Icons.arrow_downward
-                                : Icons.arrow_upward,
+                            isIncome ? Icons.arrow_downward : Icons.arrow_upward,
                             color: iconColor,
                           ),
                         ),
@@ -282,8 +267,7 @@ class _MonthlyViewState extends State<MonthlyView> {
                               const SizedBox(height: 4),
                               Text(
                                 '${tx.category ?? 'No Category'} • $date',
-                                style: TextStyle(
-                                    fontSize: 14, color: colors.disabledText),
+                                style: TextStyle(fontSize: 14, color: colors.disabledText),
                               ),
                             ],
                           ),

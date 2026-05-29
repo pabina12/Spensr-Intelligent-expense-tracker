@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:spensr/config/api_config.dart';
 import 'package:spensr/services/token_service.dart';
-
+import 'package:spensr/services/transaction_service.dart';
 // --- Transaction Model ---
 class TransactionModel {
   final String? id;
@@ -84,7 +85,11 @@ class GetTransactionViewModel extends ChangeNotifier {
 
   bool _isBusy = false;
   bool get isBusy => _isBusy;
+TransactionService? _transactionService;
 
+void attachTransactionService(TransactionService service) {
+  _transactionService = service;
+}
   void clearTransactions() {
     _transactions.clear();
     notifyListeners();
@@ -117,32 +122,61 @@ class GetTransactionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Data Fetching ---
-  Future<void> getSyncedTransactions() async {
-    setBusy(true);
-    try {
-      final String? userEmail = await TokenService.getUserEmail();
-      if (userEmail == null) {
-        _transactions = [];
-        return;
-      }
 
+
+  Future<void> getSyncedTransactions() async {
+  // If TransactionService is attached, use its data directly — no extra API call
+  if (_transactionService != null) {
+    _transactions = List.from(_transactionService!.transactions);
+    notifyListeners();
+    return;
+  }
+
+  
+  setBusy(true);
+  try {
+    final String? userEmail = await TokenService.getUserEmail();
+    if (userEmail == null) {
+      _transactions = [];
+      return;
+    }
+
+    try {
       final response = await http.get(
         Uri.parse('$_baseUrl/transactions?email=$userEmail'),
         headers: {'Content-Type': 'application/json'},
-      );
+      ).timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
-      }
-    } catch (e) {
-      debugPrint('Sync Error: $e');
-    } finally {
-      setBusy(false);
-    }
-  }
 
+        final box = await Hive.openBox('transactions_cache');
+        await box.put('data_$userEmail', response.body);
+        debugPrint('✅ Transactions cached locally');
+      }
+
+    } catch (networkError) {
+      debugPrint('📦 Network failed, loading from cache: $networkError');
+      final box = await Hive.openBox('transactions_cache');
+      final cached = box.get('data_$userEmail');
+
+      if (cached != null) {
+        final List<dynamic> data = json.decode(cached);
+        _transactions = data.map((e) => TransactionModel.fromJson(e)).toList();
+        debugPrint('✅ Loaded ${_transactions.length} transactions from cache');
+      } else {
+        debugPrint('⚠️ No cache available');
+        _transactions = [];
+      }
+    }
+
+  } catch (e) {
+    debugPrint('Sync Error: $e');
+  } finally {
+    setBusy(false);
+  }
+}
 Future<ApiResponse> deleteTransaction(String id) async {
   try {
     final String? userEmail = await TokenService.getUserEmail();
