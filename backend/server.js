@@ -6,7 +6,11 @@ const connectDB = require("./config/db");
 const admin    = require("firebase-admin");
 
 // ── Firebase Admin ────────────────────────────────────────────────────────────
-const serviceAccount = require("./firebase-service-account.json");
+const serviceAccountPath = process.env.NODE_ENV === "production"
+  ? "/etc/secrets/firebase-service-account.json"
+  : "./firebase-service-account.json";
+
+const serviceAccount = require(serviceAccountPath);
 if (!admin.apps.length) {
   admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
   console.log("🔥 Firebase Admin SDK Initialized");
