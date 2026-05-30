@@ -1028,7 +1028,6 @@ class _AddTransactionSheet extends StatelessWidget {
                                 addViewModel.transactionAmount.clear();
                                 addViewModel.selectCategory('');
                                 Navigator.pop(context);
-                                await getViewModel.getSyncedTransactions();
                               }
                             }
                           : null,

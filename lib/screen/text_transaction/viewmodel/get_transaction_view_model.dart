@@ -188,6 +188,7 @@ class GetTransactionViewModel extends ChangeNotifier {
           final seen = <String>{};
           _transactions = all.where((tx) {
             if (tx.id == null) return true;
+            if (tx.id!.startsWith('pending_')) return false;
             return seen.add(tx.id!);
           }).toList();
 
