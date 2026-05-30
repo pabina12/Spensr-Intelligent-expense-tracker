@@ -49,7 +49,6 @@ class TransactionPage extends StatefulWidget {
 class _TransactionPageState extends State<TransactionPage> {
   DateFilter _selectedFilter = DateFilter.week;
 
-  // ── Returns only transactions within the selected date range ──────────────
   List _getFilteredTransactions(List transactions) {
     final now = DateTime.now();
     final DateTime cutoff;
@@ -342,7 +341,6 @@ class _TransactionPageState extends State<TransactionPage> {
     );
   }
 
-  // ── Summary cards now receive the already-filtered list ───────────────────
   Widget _buildSummaryCards(AppColors colors, List filtered) {
     final currency = context.read<CurrencyProvider>().symbol;
 
@@ -379,11 +377,22 @@ class _TransactionPageState extends State<TransactionPage> {
     );
   }
 
-  // ── Transaction list now receives the already-filtered list ───────────────
+  DateTime _keyToDate(String key) {
+    final now = DateTime.now();
+    if (key == 'Today') return DateTime(now.year, now.month, now.day);
+    if (key == 'Yesterday') return DateTime(now.year, now.month, now.day - 1);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final parts = key.replaceAll(',', '').split(' ');
+    final month = months.indexOf(parts[0]) + 1;
+    final day = int.parse(parts[1]);
+    final year = int.parse(parts[2]);
+    return DateTime(year, month, day);
+  }
+
   Widget _buildGroupedTransactionList(
     BuildContext context,
     GetTransactionViewModel viewModel,
-    List transactions,        // <-- filtered list passed in from _buildContent
+    List transactions,
     AppColors colors,
   ) {
     final currency = context.watch<CurrencyProvider>().symbol;
@@ -412,7 +421,8 @@ class _TransactionPageState extends State<TransactionPage> {
       grouped.putIfAbsent(key, () => []).add(tx);
     }
 
-    final sortedKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final sortedKeys = grouped.keys.toList()
+      ..sort((a, b) => _keyToDate(b).compareTo(_keyToDate(a)));
 
     final widgets = <Widget>[];
 
@@ -987,41 +997,41 @@ class _AddTransactionSheet extends StatelessWidget {
                     height: 60,
                     child: ElevatedButton(
                       onPressed: addViewModel.canAddTransaction && !addViewModel.isBusy
-    ? () async {
-        bool success = false;
-        if (addViewModel.isEditing) {
-          await addViewModel.updateTransaction();
-          success = true;
-        } else {
-          final transactionService = Provider.of<TransactionService>(
-            context,
-            listen: false,
-          );
-          String emoji = addViewModel.isIncome ? "💰" : "💸";
-          try {
-            final matched = addViewModel.categories.firstWhere(
-              (c) => c.title.toLowerCase().trim() ==
-                  addViewModel.selectedCategory.toLowerCase().trim(),
-            );
-            emoji = matched.emoji;
-          } catch (_) {}
-          success = await transactionService.addTransaction(
-            title: addViewModel.transactionTitle.text.trim(),
-            amount: double.tryParse(addViewModel.transactionAmount.text) ?? 0,
-            category: addViewModel.selectedCategory,
-            emoji: emoji,
-            isIncome: addViewModel.isIncome,
-          );
-        }
-        if (success) {
-          addViewModel.transactionTitle.clear();
-          addViewModel.transactionAmount.clear();
-          addViewModel.selectCategory('');
-          Navigator.pop(context);
-          await getViewModel.getSyncedTransactions();
-        }
-      }
-    : null,
+                          ? () async {
+                              bool success = false;
+                              if (addViewModel.isEditing) {
+                                await addViewModel.updateTransaction();
+                                success = true;
+                              } else {
+                                final transactionService = Provider.of<TransactionService>(
+                                  context,
+                                  listen: false,
+                                );
+                                String emoji = addViewModel.isIncome ? "💰" : "💸";
+                                try {
+                                  final matched = addViewModel.categories.firstWhere(
+                                    (c) => c.title.toLowerCase().trim() ==
+                                        addViewModel.selectedCategory.toLowerCase().trim(),
+                                  );
+                                  emoji = matched.emoji;
+                                } catch (_) {}
+                                success = await transactionService.addTransaction(
+                                  title: addViewModel.transactionTitle.text.trim(),
+                                  amount: double.tryParse(addViewModel.transactionAmount.text) ?? 0,
+                                  category: addViewModel.selectedCategory,
+                                  emoji: emoji,
+                                  isIncome: addViewModel.isIncome,
+                                );
+                              }
+                              if (success) {
+                                addViewModel.transactionTitle.clear();
+                                addViewModel.transactionAmount.clear();
+                                addViewModel.selectCategory('');
+                                Navigator.pop(context);
+                                await getViewModel.getSyncedTransactions();
+                              }
+                            }
+                          : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: addViewModel.isEditing ? Colors.blueAccent : colors.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

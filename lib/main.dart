@@ -37,14 +37,14 @@ class MyHttpOverrides extends HttpOverrides {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = MyHttpOverrides();
-  await Hive.initFlutter(); // ✅ Hive initialized before anything else
+  await Hive.initFlutter();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TokenService.fixEmailIfWrong();
   await NotificationService.initialize();
 
   FlutterGemma.initialize();
 
-  final themeManager     = AppThemeManager();
+  final themeManager = AppThemeManager();
   final currencyProvider = CurrencyProvider();
 
   await themeManager.loadTheme();
@@ -65,16 +65,13 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => ProfileViewModel()),
         ChangeNotifierProvider(create: (_) => HomeViewModel()),
         ChangeNotifierProvider(
-  create: (context) {
-    final txService = context.read<TransactionService>();
-    final getVm = GetTransactionViewModel();
-    getVm.attachTransactionService(txService);
-    txService.onTransactionsUpdated = () {
-      getVm.getSyncedTransactions();
-    };
-    return getVm;
-  },
-),
+          create: (context) {
+            final txService = context.read<TransactionService>();
+            final getVm = GetTransactionViewModel();
+            getVm.attachTransactionService(txService);
+            return getVm;
+          },
+        ),
         ChangeNotifierProvider(create: (_) => BudgetService()),
         ChangeNotifierProvider(
           create: (_) => NotificationViewModel()..startListening(),
@@ -112,8 +109,6 @@ class _ConnectivityWrapperState extends State<_ConnectivityWrapper> {
   @override
   void initState() {
     super.initState();
-
-    
     Connectivity().onConnectivityChanged.listen((results) {
       final isOnline = results is List
           ? !(results as List).contains(ConnectivityResult.none)
@@ -124,7 +119,7 @@ class _ConnectivityWrapperState extends State<_ConnectivityWrapper> {
           listen: false,
         );
         transactionService.syncPendingTransactions();
-        transactionService.fetchTransactions(); // refresh from server
+        transactionService.fetchTransactions();
       }
     });
   }
@@ -155,8 +150,8 @@ class _ConnectivityWrapperState extends State<_ConnectivityWrapper> {
 
   Future<_AppStartState> _resolveStartState() async {
     await Future.delayed(const Duration(seconds: 3));
-    final token         = await TokenService.getToken();
-    final isLoggedIn    = token != null && token.isNotEmpty;
+    final token = await TokenService.getToken();
+    final isLoggedIn = token != null && token.isNotEmpty;
     final needsCurrency = await CurrencyProvider().isFirstTime();
     return _AppStartState(isLoggedIn: isLoggedIn, needsCurrency: needsCurrency);
   }
