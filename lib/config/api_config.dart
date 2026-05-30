@@ -3,8 +3,7 @@ import 'dart:io';
 class ApiConfig {
   // ── Base URL — auto switches between emulator and physical device ──────────
   static const String _emulatorUrl = 'http://10.0.2.2:5000';
-  // static const String _deviceUrl   = 'https://spensr-backend.onrender.com';
-   static const String _deviceUrl   = 'http://192.168.1.89:5000';
+  static const String _deviceUrl   = 'https://spensr-backend.onrender.com';
 
   static String get baseUrl {
     try {

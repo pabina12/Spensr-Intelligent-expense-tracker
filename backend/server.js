@@ -61,8 +61,8 @@ app.use((err, req, res, next) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT       = process.env.PORT       || 5000;
-// const CURRENT_IP = process.env.LOCAL_IP   || "https://spensr-backend.onrender.com";
-const CURRENT_IP = process.env.LOCAL_IP   || "http://192.168.1.89:5000";
+const CURRENT_IP = process.env.LOCAL_IP   || "https://spensr-backend.onrender.com";
+
 const startServer = async () => {
   try {
     await connectDB();
