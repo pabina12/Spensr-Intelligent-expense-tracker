@@ -63,10 +63,17 @@ class _SignupViewState extends State<SignupPage> {
   String _parseErrorMessage(Map<String, dynamic> res) {
     final data = res["data"] as Map<String, dynamic>? ?? {};
     final message = (data["message"] ?? "").toString().toLowerCase();
+
     if (message.contains("already") || message.contains("duplicate") || message.contains("exist")) {
       return "An account with this email already exists";
     }
-    return data["message"] ?? "Signup failed";
+    if (message.contains("not found") || message.contains("no user")) {
+      return "No account found with this email";
+    }
+    if (message.contains("timeout") || message.contains("connection") || message.contains("timed out")) {
+      return "Connection failed. Please try again.";
+    }
+    return data["message"] ?? "Signup failed. Please try again.";
   }
 
   Future<void> _handleSignup() async {
@@ -207,65 +214,54 @@ class _SignupViewState extends State<SignupPage> {
     );
   }
 
- 
-
   Future<void> _signInWithGoogle() async {
-  setState(() => loading = true);
-  try {
-    // Step 1: Google OAuth → Firebase UserCredential
-    final userCredential = await GoogleSignInService.signInWithGoogle();
-    if (!mounted || userCredential == null) return;
+    setState(() => loading = true);
+    try {
+      final userCredential = await GoogleSignInService.signInWithGoogle();
+      if (!mounted || userCredential == null) return;
 
-    final user = userCredential.user;
-    if (user == null) return;
+      final user = userCredential.user;
+      if (user == null) return;
 
-    final userEmail = user.email;
-    if (userEmail == null) return;
+      final userEmail = user.email;
+      if (userEmail == null) return;
 
-    // Step 2: Get Firebase ID token to send to backend
-    final firebaseIdToken = await user.getIdToken(true);
+      final firebaseIdToken = await user.getIdToken(true);
+      final res = await AuthService().googleSignIn(firebaseIdToken!);
 
-    // Step 3: Send to backend — this runs upsertFirestoreUser with real name
-    final res = await AuthService().googleSignIn(firebaseIdToken!);
-
-    if (!mounted) return;
-
-    if (res["status"] == 200) {
-      final jwt = res["data"]["data"]["accessToken"];
-      if (jwt == null) {
-        _error("Server did not return a token.");
-        return;
-      }
-
-      // Step 4: Save session
-      await TokenService.saveGoogleSession(token: jwt, email: userEmail);
-
-      // Step 5: Sync FCM token
-      await NotificationService.syncFcmToken();
       if (!mounted) return;
 
-      // Step 6: Load profile
-      await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+      if (res["status"] == 200) {
+        final jwt = res["data"]["data"]["accessToken"];
+        if (jwt == null) {
+          _error("Server did not return a token.");
+          return;
+        }
 
-      // Step 7: Start notification listener
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-      if (firebaseUser != null) {
-        Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+        await TokenService.saveGoogleSession(token: jwt, email: userEmail);
+        await NotificationService.syncFcmToken();
+        if (!mounted) return;
+
+        await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
+
+        final firebaseUser = FirebaseAuth.instance.currentUser;
+        if (firebaseUser != null) {
+          Provider.of<NotificationViewModel>(context, listen: false).restartListening();
+        }
+
+        SnackbarUtils.showSuccess(context, "Welcome, ${user.displayName ?? 'User'}!");
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+        );
+      } else {
+        _error("Google Sign In failed. Please try again.");
       }
-
-      SnackbarUtils.showSuccess(context, "Welcome, ${user.displayName ?? 'User'}!");
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
-      );
-    } else {
-      _error("Google Sign In failed. Please try again.");
+    } catch (e) {
+      debugPrint("Google Signup Exception: $e");
+      if (mounted) _error("Google login failed. Please try again.");
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
-  } catch (e) {
-    debugPrint("Google Signup Exception: $e");
-    if (mounted) _error("Google login failed. Please try again.");
-  } finally {
-    if (mounted) setState(() => loading = false);
   }
-}
 }

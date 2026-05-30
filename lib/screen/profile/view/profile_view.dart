@@ -37,35 +37,37 @@ class _AccountViewState extends State<AccountView> {
     super.initState();
     Future.microtask(() => context.read<ProfileViewModel>().loadUserData());
   }
-Widget _buildAvatar({required String imageUrl, required String name, double radius = 55}) {
-  final colors = [
-    Colors.indigo, Colors.teal, Colors.deepOrange,
-    Colors.purple, Colors.green, Colors.blue, Colors.pink,
-  ];
-  final color = colors[(name.isNotEmpty ? name.codeUnitAt(0) : 0) % colors.length];
-  final letter = name.isNotEmpty ? name[0].toUpperCase() : '?';
 
-  if (imageUrl.isNotEmpty) {
+  Widget _buildAvatar({required String imageUrl, required String name, double radius = 55}) {
+    final colors = [
+      Colors.indigo, Colors.teal, Colors.deepOrange,
+      Colors.purple, Colors.green, Colors.blue, Colors.pink,
+    ];
+    final color = colors[(name.isNotEmpty ? name.codeUnitAt(0) : 0) % colors.length];
+    final letter = name.isNotEmpty ? name[0].toUpperCase() : '?';
+
+    if (imageUrl.isNotEmpty) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: Colors.white10,
+        backgroundImage: NetworkImage(imageUrl),
+      );
+    }
+
     return CircleAvatar(
       radius: radius,
-      backgroundColor: Colors.white10,
-      backgroundImage: NetworkImage(imageUrl),
+      backgroundColor: color,
+      child: Text(
+        letter,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: radius * 0.8,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 
-  return CircleAvatar(
-    radius: radius,
-    backgroundColor: color,
-    child: Text(
-      letter,
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: radius * 0.8,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  );
-}
   Future<bool> _requestPermission(Permission permission) async {
     final status = await permission.status;
     if (status.isGranted) return true;
@@ -322,12 +324,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                     ),
                     child: Column(
                       children: [
-                        _buildProfileHeader(
-                          vm,
-                          titleColor,
-                          subtitleColor,
-                          isDark,
-                        ),
+                        _buildProfileHeader(vm, titleColor, subtitleColor, isDark),
                         const SizedBox(height: 25),
                         _buildUpgradeCard(context, vm, isDark),
                         const SizedBox(height: 25),
@@ -382,9 +379,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
               bottom: 0,
               right: 0,
               child: GestureDetector(
-                onTap: _isUploading
-                    ? null
-                    : () => _showImagePickerSheet(isDark),
+                onTap: _isUploading ? null : () => _showImagePickerSheet(isDark),
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -437,9 +432,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    vm.planKey == 'none'
-                        ? Icons.lock_outline
-                        : Icons.workspace_premium,
+                    vm.planKey == 'none' ? Icons.lock_outline : Icons.workspace_premium,
                     color: planColor,
                     size: 16,
                   ),
@@ -458,10 +451,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
             if (vm.timeLeft.isNotEmpty && vm.planKey != 'unlimited') ...[
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.redAccent.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
@@ -480,10 +470,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
             if (vm.planKey == 'unlimited') ...[
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.green.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(20),
@@ -512,11 +499,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
     );
   }
 
-  void _showEditProfileSheet(
-    BuildContext context,
-    ProfileViewModel vm,
-    bool isDark,
-  ) {
+  void _showEditProfileSheet(BuildContext context, ProfileViewModel vm, bool isDark) {
     final nameController = TextEditingController(text: vm.name);
 
     final sheetBG = isDark ? const Color(0xFF0A1633) : Colors.white;
@@ -524,9 +507,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
     final textColor = isDark ? Colors.white : const Color(0xFF1A1D23);
     final hintColor = isDark ? Colors.white38 : Colors.black38;
     final labelColor = isDark ? Colors.white60 : Colors.black54;
-    final disabledBG = isDark
-        ? const Color(0xFF111D3A)
-        : const Color(0xFFECEFF8);
+    final disabledBG = isDark ? const Color(0xFF111D3A) : const Color(0xFFECEFF8);
 
     showModalBottomSheet(
       context: context,
@@ -626,9 +607,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                                   size: 20,
                                 ),
                                 border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
+                                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                               ),
                             ),
                           ),
@@ -667,9 +646,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                                     return;
                                   }
                                   setSheetState(() => isSaving = true);
-                                  final success = await _updateProfile(
-                                    name: name,
-                                  );
+                                  final success = await _updateProfile(name: name);
                                   if (success && sheetCtx.mounted) {
                                     Navigator.pop(sheetCtx);
                                   } else {
@@ -751,11 +728,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
     );
   }
 
-  Widget _buildUpgradeCard(
-    BuildContext context,
-    ProfileViewModel vm,
-    bool isDark,
-  ) {
+  Widget _buildUpgradeCard(BuildContext context, ProfileViewModel vm, bool isDark) {
     return InkWell(
       onTap: () => Navigator.push(
         context,
@@ -764,9 +737,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : const Color(0xFFEEF2FF),
+          color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFEEF2FF),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -788,9 +759,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    vm.planKey == 'none'
-                        ? "Upgrade Your Plan"
-                        : "Manage Your Plan",
+                    vm.planKey == 'none' ? "Upgrade Your Plan" : "Manage Your Plan",
                     style: TextStyle(
                       color: isDark ? Colors.white : const Color(0xFF1A1D23),
                       fontWeight: FontWeight.bold,
@@ -836,9 +805,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
           Colors.blueAccent,
           textColor,
           trailColor,
-          () {
-            _showEditProfileSheet(context, vm, isDark);
-          },
+          () => _showEditProfileSheet(context, vm, isDark),
         ),
         _menuItem(
           Icons.currency_exchange,
@@ -846,9 +813,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
           Colors.tealAccent,
           textColor,
           trailColor,
-          () {
-            _showCurrencySheet(context, isDark);
-          },
+          () => _showCurrencySheet(context, isDark),
         ),
         _menuItem(
           Icons.savings_outlined,
@@ -856,14 +821,12 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
           Colors.greenAccent,
           textColor,
           trailColor,
-          () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => BudgetManagementScreen(email: vm.email),
-              ),
-            );
-          },
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BudgetManagementScreen(email: vm.email),
+            ),
+          ),
         ),
         _menuItem(
           Icons.download_outlined,
@@ -871,14 +834,12 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
           Colors.purpleAccent,
           textColor,
           trailColor,
-          () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ExportScreen(userEmail: vm.email),
-              ),
-            );
-          },
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ExportScreen(userEmail: vm.email),
+            ),
+          ),
         ),
         Consumer<NotificationViewModel>(
           builder: (_, notifVm, __) => ListTile(
@@ -899,10 +860,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
               children: [
                 if (notifVm.unreadCount > 0)
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFF6366F1),
                       borderRadius: BorderRadius.circular(20),
@@ -925,14 +883,8 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            isDark ? Icons.dark_mode : Icons.light_mode,
-            color: Colors.cyan,
-          ),
-          title: Text(
-            "Theme",
-            style: TextStyle(color: textColor, fontSize: 16),
-          ),
+          leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode, color: Colors.cyan),
+          title: Text("Theme", style: TextStyle(color: textColor, fontSize: 16)),
           subtitle: Text(
             isDark ? "Dark mode" : "Light mode",
             style: TextStyle(color: subtitleColor, fontSize: 12),
@@ -953,10 +905,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.light_mode, color: Colors.amber),
-          title: Text(
-            "Auto Light Mode",
-            style: TextStyle(color: textColor, fontSize: 16),
-          ),
+          title: Text("Auto Light Mode", style: TextStyle(color: textColor, fontSize: 16)),
           subtitle: Text(
             themeManager.autoLight
                 ? "Adjusts based on ambient light"
@@ -1002,9 +951,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
         style: ElevatedButton.styleFrom(
           backgroundColor: bgColor,
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           elevation: 0,
         ),
         onPressed: () => _confirmLogout(context, vm),
@@ -1106,10 +1053,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
                           ),
                         ),
                         trailing: isSelected
-                            ? const Icon(
-                                Icons.check_circle_rounded,
-                                color: Color(0xFF6366F1),
-                              )
+                            ? const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1))
                             : null,
                         onTap: () async {
                           await context.read<CurrencyProvider>().setCurrency(c);
@@ -1153,6 +1097,7 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
           ),
           TextButton(
             onPressed: () async {
+              Navigator.pop(ctx);
               await FirebaseAuth.instance.signOut();
               await TokenService.clear();
               profileVm.clearProfile();
@@ -1162,15 +1107,14 @@ Widget _buildAvatar({required String imageUrl, required String name, double radi
               if (mounted) {
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const LoginPage(showLogout: true),
+                  ),
                   (r) => false,
                 );
               }
             },
-            child: const Text(
-              "Logout",
-              style: TextStyle(color: Colors.redAccent),
-            ),
+            child: const Text("Logout", style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),

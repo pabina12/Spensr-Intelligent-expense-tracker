@@ -17,7 +17,8 @@ import 'package:spensr/screen/profile/viewmodel/notification_viewmodel.dart';
 
 class LoginPage extends StatefulWidget {
   final bool isFromPremium;
-  const LoginPage({super.key, this.isFromPremium = false});
+  final bool showLogout;
+  const LoginPage({super.key, this.isFromPremium = false, this.showLogout = false});
 
   @override
   State<LoginPage> createState() => _LoginViewState();
@@ -38,6 +39,11 @@ class _LoginViewState extends State<LoginPage> {
   void initState() {
     super.initState();
     _checkBiometric();
+    if (widget.showLogout) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) SnackbarUtils.showSuccess(context, "Logged out successfully 👋");
+      });
+    }
   }
 
   @override
@@ -47,10 +53,6 @@ class _LoginViewState extends State<LoginPage> {
     super.dispose();
   }
 
-  // ─── Helper: start notifications safely ────────────────────────────────────
-  // Checks that FirebaseAuth has a current user before starting the listener.
-  // This is the root fix — free users were silently failing Firebase sign-in,
-  // leaving currentUser null so the Firestore listener never started.
   void _startNotificationsIfAuthed() {
     final firebaseUser = FirebaseAuth.instance.currentUser;
     if (firebaseUser != null) {
@@ -62,15 +64,11 @@ class _LoginViewState extends State<LoginPage> {
     }
   }
 
-  // ─── Biometric Setup ────────────────────────────────────────────────────────
-
   Future<void> _checkBiometric() async {
     final available  = await _biometricService.isAvailable();
     final enabled    = await TokenService.isBiometricEnabled();
     final savedToken = await TokenService.getBiometricToken();
-    debugPrint(
-      '[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}',
-    );
+    debugPrint('[BIO] available=$available enabled=$enabled savedToken=${savedToken != null}');
     if (mounted) {
       setState(() => _biometricAvailable = available && enabled && savedToken != null);
     }
@@ -106,19 +104,16 @@ class _LoginViewState extends State<LoginPage> {
     if (!mounted) return;
 
     await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
-
-    // ✅ Safe: biometric re-login means Firebase was already authed before,
-    // so currentUser should still be valid.
     _startNotificationsIfAuthed();
 
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+      MaterialPageRoute(
+        builder: (_) => const BottomNavigationScreen(showWelcome: true),
+      ),
       (route) => false,
     );
   }
-
-  // ─── Validators ─────────────────────────────────────────────────────────────
 
   String? _validateEmail(String? value) {
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
@@ -133,8 +128,6 @@ class _LoginViewState extends State<LoginPage> {
     return null;
   }
 
-  // ─── Email/Password Login ───────────────────────────────────────────────────
-
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => loading = true);
@@ -144,7 +137,7 @@ class _LoginViewState extends State<LoginPage> {
         passwordController.text.trim(),
       );
 
-      final int    statusCode   = res["status"];
+      final int statusCode       = res["status"];
       final dynamic responseData = res["data"];
 
       switch (statusCode) {
@@ -155,14 +148,10 @@ class _LoginViewState extends State<LoginPage> {
             final userEmail = emailController.text.trim();
             final password  = passwordController.text.trim();
 
-            // Step 1: Save JWT and email to local storage
             await TokenService.save(token);
             await TokenService.saveUserEmail(userEmail);
-
-            // Step 2: Sync FCM token to backend for push notifications
             await NotificationService.syncFcmToken();
 
-            // Step 3: Offer biometric setup if available and not already enabled
             final available = await _biometricService.isAvailable();
             debugPrint('[BIO] Post-login biometric available=$available');
             if (available && mounted) {
@@ -201,11 +190,6 @@ class _LoginViewState extends State<LoginPage> {
               }
             }
 
-            // Step 4: Sync Firebase Auth so Firestore reads work for ALL users.
-            // ⚠️  FIX: This was silently failing for free users whose Firebase
-            // Auth account didn't exist, leaving currentUser == null and causing
-            // the notification listener to never start.
-            // Now we log the outcome clearly and guard the listener call below.
             try {
               await FirebaseAuth.instance.signInWithEmailAndPassword(
                 email: userEmail,
@@ -213,37 +197,23 @@ class _LoginViewState extends State<LoginPage> {
               );
               debugPrint('✅ Firebase Auth synced for uid: ${FirebaseAuth.instance.currentUser?.uid}');
             } catch (firebaseError) {
-              // This will fail if the user has no Firebase account.
-              // Ensure signup calls FirebaseAuth.createUserWithEmailAndPassword
-              // for every user so this sync always succeeds.
               debugPrint('❌ Firebase Auth sync failed (notifications will not work): $firebaseError');
             }
 
             if (mounted) {
-              // Step 5: Load profile data from backend
-              await Provider.of<ProfileViewModel>(
-                context,
-                listen: false,
-              ).loadUserData();
-
-              // Step 6: Start Firestore notification listener ONLY if Firebase
-              // Auth succeeded. This fixes the bug where free users had no
-              // Firebase account → currentUser was null → _col returned null
-              // → listener silently never started.
+              await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
               _startNotificationsIfAuthed();
 
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const BottomNavigationScreen(),
+                  builder: (_) => const BottomNavigationScreen(showWelcome: true),
                 ),
                 (route) => false,
               );
 
-              // Step 7: FCM token sync — fire and forget, non-critical
-              GoogleSignInService.updateTokenOnBackend(
-                userEmail,
-              ).catchError((e) => debugPrint("FCM sync error: $e"));
+              GoogleSignInService.updateTokenOnBackend(userEmail)
+                  .catchError((e) => debugPrint("FCM sync error: $e"));
             }
           } else {
             _showError("Server error: Missing session data.");
@@ -267,15 +237,10 @@ class _LoginViewState extends State<LoginPage> {
     }
   }
 
-  // ─── Google Sign-In ─────────────────────────────────────────────────────────
-
   Future<void> _signInWithGoogle() async {
     if (loading) return;
     setState(() => loading = true);
     try {
-      // Step 1: Trigger Google OAuth — gets Firebase UserCredential.
-      // Google sign-in already sets FirebaseAuth.currentUser automatically,
-      // so no separate signInWithEmailAndPassword is needed here.
       final userCredential = await GoogleSignInService.signInWithGoogle();
       if (userCredential == null || !mounted) return;
 
@@ -285,11 +250,9 @@ class _LoginViewState extends State<LoginPage> {
       final userEmail = user.email;
       if (userEmail == null) return;
 
-      // Step 2: Get a fresh Firebase ID token to send to our backend
       final firebaseIdToken = await user.getIdToken(true);
       debugPrint('🔑 Got Firebase ID token, sending to server...');
 
-      // Step 3: Send the token to our backend
       final res = await AuthService().googleSignIn(firebaseIdToken!);
       debugPrint('🔍 FULL SERVER RESPONSE: ${res.toString()}');
 
@@ -300,36 +263,27 @@ class _LoginViewState extends State<LoginPage> {
           return;
         }
 
-        // Step 4: Save JWT and Google session to local storage
         await TokenService.saveGoogleSession(token: jwt, email: userEmail);
         debugPrint('✅ JWT saved: ${jwt.substring(0, 20)}...');
 
-        // Step 5: Sync FCM token to backend
         await NotificationService.syncFcmToken();
         if (!mounted) return;
 
-        // Step 6: Load profile from backend
-        await Provider.of<ProfileViewModel>(
-          context,
-          listen: false,
-        ).loadUserData();
-
-        // Step 7: Start notification listener — Google sign-in already set
-        // FirebaseAuth.currentUser so this is always safe for Google users.
+        await Provider.of<ProfileViewModel>(context, listen: false).loadUserData();
         _startNotificationsIfAuthed();
 
-        // Step 8: Navigate to home
         if (widget.isFromPremium) {
           Navigator.pop(context, userEmail);
         } else {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (_) => const BottomNavigationScreen()),
+            MaterialPageRoute(
+              builder: (_) => const BottomNavigationScreen(showWelcome: true),
+            ),
             (route) => false,
           );
         }
 
-        // Step 9: FCM token sync — fire and forget, non-critical
         GoogleSignInService.updateTokenOnBackend(userEmail).catchError((e) {
           debugPrint("Non-critical FCM sync error: $e");
         });
@@ -339,8 +293,7 @@ class _LoginViewState extends State<LoginPage> {
       }
     } catch (e) {
       debugPrint("Google Sign In Exception: $e");
-      if (e.toString().contains('unavailable') ||
-          e.toString().contains('UNAVAILABLE')) {
+      if (e.toString().contains('unavailable') || e.toString().contains('UNAVAILABLE')) {
         _showError("Connection issue. Please check your internet and try again.");
       } else {
         _showError("Google login failed. Please try again.");
@@ -350,14 +303,10 @@ class _LoginViewState extends State<LoginPage> {
     }
   }
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
-
   void _showError(String msg) {
     if (!mounted) return;
     SnackbarUtils.showError(context, msg);
   }
-
-  // ─── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -382,8 +331,7 @@ class _LoginViewState extends State<LoginPage> {
               obscure: _obscurePassword,
               isPassword: true,
               validator: _validatePassword,
-              onToggleEye: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
+              onToggleEye: () => setState(() => _obscurePassword = !_obscurePassword),
             ),
             const SizedBox(height: 16),
             Align(
@@ -391,9 +339,7 @@ class _LoginViewState extends State<LoginPage> {
               child: GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const ForgotPasswordPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
                 ),
                 child: Text(
                   'Forgot Password?',
@@ -452,11 +398,7 @@ class _LoginViewState extends State<LoginPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                circleIconButton(
-                  Icons.g_mobiledata,
-                  colors,
-                  onPressed: _signInWithGoogle,
-                ),
+                circleIconButton(Icons.g_mobiledata, colors, onPressed: _signInWithGoogle),
               ],
             ),
             const SizedBox(height: 26),

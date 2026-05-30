@@ -1,18 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../config/api_config.dart'; // adjust path if needed
+import '../config/api_config.dart';
 
 class AuthService {
   String get baseUrl => ApiConfig.baseUrl;
 
-  // ─── SIGNUP ───────────────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> signup(
     String name,
     String email,
     String password,
   ) async {
-    print("signup called with: name=$name, email=$email");
     try {
       final res = await http
           .post(
@@ -25,18 +23,13 @@ class AuthService {
             }),
           )
           .timeout(const Duration(seconds: 10));
-
-      print("here ${res.statusCode} ${res.body}");
-
       return _parse(res);
     } catch (e) {
-      print(e);
       debugPrint("Signup error: $e");
       return _error(e.toString());
     }
   }
 
-  // ─── LOGIN ────────────────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> login(String email, String password) async {
     try {
       final res = await http
@@ -49,7 +42,6 @@ class AuthService {
             }),
           )
           .timeout(const Duration(seconds: 10));
-
       return _parse(res);
     } catch (e) {
       debugPrint("Login error: $e");
@@ -57,7 +49,6 @@ class AuthService {
     }
   }
 
-  // ─── VERIFY OTP ───────────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
     try {
       final res = await http
@@ -70,7 +61,6 @@ class AuthService {
             }),
           )
           .timeout(const Duration(seconds: 10));
-
       return _parse(res);
     } catch (e) {
       debugPrint("VerifyOtp error: $e");
@@ -78,7 +68,6 @@ class AuthService {
     }
   }
 
-  // ─── GOOGLE SIGN IN ───────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> googleSignIn(String firebaseIdToken) async {
     try {
       final res = await http
@@ -88,7 +77,6 @@ class AuthService {
             body: jsonEncode({"idToken": firebaseIdToken}),
           )
           .timeout(const Duration(seconds: 10));
-
       return _parse(res);
     } catch (e) {
       debugPrint("GoogleSignIn error: $e");
@@ -96,12 +84,8 @@ class AuthService {
     }
   }
 
-  // ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> forgotPassword(String email) async {
     try {
-      debugPrint(
-        "📡 Forgot password request → $baseUrl/api/auth/forgot-password",
-      );
       final res = await http
           .post(
             Uri.parse("$baseUrl/api/auth/forgot-password"),
@@ -109,7 +93,6 @@ class AuthService {
             body: jsonEncode({"email": email.trim().toLowerCase()}),
           )
           .timeout(const Duration(seconds: 10));
-
       return _parse(res);
     } catch (e) {
       debugPrint("ForgotPassword error: $e");
@@ -117,16 +100,12 @@ class AuthService {
     }
   }
 
-  // ─── RESET PASSWORD ───────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> resetPassword({
     required String email,
     required String otp,
     required String newPassword,
   }) async {
     try {
-      debugPrint(
-        "📡 Reset password request → $baseUrl/api/auth/reset-password",
-      );
       final res = await http
           .post(
             Uri.parse("$baseUrl/api/auth/reset-password"),
@@ -138,8 +117,6 @@ class AuthService {
             }),
           )
           .timeout(const Duration(seconds: 10));
-
-      debugPrint("Reset response: ${res.statusCode} ${res.body}");
       return _parse(res);
     } catch (e) {
       debugPrint("ResetPassword error: $e");
@@ -147,12 +124,10 @@ class AuthService {
     }
   }
 
-  // ─── GET TOKEN ────────────────────────────────────────────────────────────────
   static Future<String?> getToken() async {
     return null;
   }
 
-  // ─── HELPERS ──────────────────────────────────────────────────────────────────
   Map<String, dynamic> _parse(http.Response res) {
     try {
       return {"status": res.statusCode, "data": jsonDecode(res.body)};
@@ -165,9 +140,15 @@ class AuthService {
   }
 
   Map<String, dynamic> _error(String message) {
+    String userMessage = "Connection failed. Please try again.";
+    if (message.contains('TimeoutException') || message.contains('timeout')) {
+      userMessage = "Request timed out. Check your connection.";
+    } else if (message.contains('SocketException') || message.contains('Failed host lookup')) {
+      userMessage = "No internet connection.";
+    }
     return {
       "status": 500,
-      "data": {"message": message},
+      "data": {"message": userMessage},
     };
   }
 }

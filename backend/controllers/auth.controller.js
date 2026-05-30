@@ -82,8 +82,29 @@ exports.signup = async (req, res) => {
     const email  = normalizeEmail(parsed.email);
     const { name, password } = parsed;
 
-    if (await User.findOne({ email })) {
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser && existingUser.isVerified) {
       return res.status(400).json({ message: "Email already used" });
+    }
+
+    if (existingUser && !existingUser.isVerified) {
+      await User.deleteOne({ _id: existingUser._id });
+      await db.collection("users").doc(existingUser._id.toString()).delete().catch(() => {});
+      await Otp.deleteMany({ email, purpose: "verify" });
+    }
+
+    const otp       = makeOtp();
+    const otpHash   = await bcrypt.hash(otp, 10);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    try {
+      await sendOtpEmail(email, otp, "signup");
+    } catch (mailError) {
+      console.error("[SIGNUP] Mail failed before user creation:", mailError);
+      return res.status(500).json({
+        message: "Failed to send OTP. Please check your email address and try again.",
+      });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
@@ -106,37 +127,22 @@ exports.signup = async (req, res) => {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    const otp       = makeOtp();
-    const otpHash   = await bcrypt.hash(otp, 10);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-    await Otp.deleteMany({ email, purpose: "verify" });
     await Otp.create({ email, otpHash, purpose: "verify", expiresAt });
-
-    try {
-      await sendOtpEmail(email, otp, "signup");
-    } catch (mailError) {
-      console.error("[SIGNUP] Mail failed, rolling back:", mailError);
-      if (newUser) {
-        await User.deleteOne({ _id: newUser._id });
-        await db.collection("users").doc(newUser._id.toString()).delete().catch(() => {});
-      }
-      await Otp.deleteMany({ email, purpose: "verify" });
-      return res.status(500).json({
-        message: "Failed to send OTP. Please check your email and try again.",
-      });
-    }
 
     return res.status(201).json({
       message: "Signup successful. Please check your email for the OTP.",
     });
   } catch (e) {
+    if (newUser) {
+      await User.deleteOne({ _id: newUser._id }).catch(() => {});
+      await db.collection("users").doc(newUser._id.toString()).delete().catch(() => {});
+      await Otp.deleteMany({ email: newUser.email, purpose: "verify" }).catch(() => {});
+    }
     if (e.errors) return zodError(res, e);
     console.error("[SIGNUP ERROR]", e);
     return res.status(500).json({ message: "Server error" });
   }
 };
-
 exports.login = async (req, res) => {
   try {
     const parsed = loginSchema.parse(req.body);
