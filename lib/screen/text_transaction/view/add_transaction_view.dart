@@ -560,7 +560,7 @@ class _TransactionPageState extends State<TransactionPage> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      "${isIncome ? '+' : '-'}\$${transaction.amount?.toStringAsFixed(2) ?? '0.00'}",
+                        "${isIncome ? '+' : '-'}${currency}${transaction.amount?.toStringAsFixed(2) ?? '0.00'}",
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w900,

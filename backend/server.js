@@ -39,7 +39,6 @@ app.use((req, res, next) => {
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
-// /api/auth/fcm-token  ← reachable here, matches Flutter's ApiConfig.baseUrl + /api/auth/fcm-token
 app.use("/api/auth",    authRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api",         transactionRoutes);
@@ -60,8 +59,8 @@ app.use((err, req, res, next) => {
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-const PORT       = process.env.PORT       || 5000;
-const CURRENT_IP = process.env.LOCAL_IP   || "https://spensr-backend.onrender.com";
+const PORT       = process.env.PORT     || 5000;
+const CURRENT_IP = process.env.LOCAL_IP || "https://spensr-backend.onrender.com";
 
 const startServer = async () => {
   try {
@@ -71,7 +70,7 @@ const startServer = async () => {
       console.log(`
 🚀 Server is UP!
 🏠 Local:           http://localhost:${PORT}
-📱 Physical Device:  http://${CURRENT_IP}:${PORT}/api
+📱 Physical Device:  ${CURRENT_IP}/api
       `);
     });
   } catch (error) {
